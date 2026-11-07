@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>AlgoVision.Business</RootNamespace>
+    <AssemblyName>AlgoVision.Business</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AlgoVision.Core\AlgoVision.Core.csproj" />
+    <ProjectReference Include="..\AlgoVision.Algorithms\AlgoVision.Algorithms.csproj" />
+    <ProjectReference Include="..\AlgoVision.Engine\AlgoVision.Engine.csproj" />
+    <ProjectReference Include="..\AlgoVision.DataAccess\AlgoVision.DataAccess.csproj" />
+  </ItemGroup>
+
+</Project>

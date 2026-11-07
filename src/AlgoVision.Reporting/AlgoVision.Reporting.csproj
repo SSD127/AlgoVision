@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>AlgoVision.Reporting</RootNamespace>
+    <AssemblyName>AlgoVision.Reporting</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AlgoVision.Core\AlgoVision.Core.csproj" />
+    <ProjectReference Include="..\AlgoVision.Engine\AlgoVision.Engine.csproj" />
+  </ItemGroup>
+
+</Project>

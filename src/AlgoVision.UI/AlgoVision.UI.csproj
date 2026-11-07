@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>AlgoVision.UI</RootNamespace>
+    <AssemblyName>AlgoVision.UI</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AlgoVision.Core\AlgoVision.Core.csproj" />
+    <ProjectReference Include="..\AlgoVision.Algorithms\AlgoVision.Algorithms.csproj" />
+    <ProjectReference Include="..\AlgoVision.Engine\AlgoVision.Engine.csproj" />
+    <ProjectReference Include="..\AlgoVision.Business\AlgoVision.Business.csproj" />
+    <ProjectReference Include="..\AlgoVision.DataAccess\AlgoVision.DataAccess.csproj" />
+    <ProjectReference Include="..\AlgoVision.AI\AlgoVision.AI.csproj" />
+    <ProjectReference Include="..\AlgoVision.Reporting\AlgoVision.Reporting.csproj" />
+  </ItemGroup>
+
+</Project>
