@@ -7,14 +7,16 @@ namespace AlgoVision.Business.Tests;
 public class AuthenticationServiceTests
 {
     [Fact]
-    public void HashPassword_ProducesConsistentSha256HexString()
+    public void HashPassword_UsesSaltedVersionedHashAndVerifiesPassword()
     {
         var password = "SecurePassword123!";
         var hash1 = AuthenticationService.HashPassword(password);
         var hash2 = AuthenticationService.HashPassword(password);
 
-        Assert.Equal(hash1, hash2);
-        Assert.Equal(64, hash1.Length); // 256 bits = 64 hex chars
+        Assert.NotEqual(hash1, hash2); // Independent salts prevent identical stored hashes.
+        Assert.StartsWith("pbkdf2-sha256$", hash1);
+        Assert.True(AlgoVision.Core.Security.PasswordHasher.Verify(password, hash1));
+        Assert.False(AlgoVision.Core.Security.PasswordHasher.Verify("incorrect", hash1));
     }
 
     [Fact]

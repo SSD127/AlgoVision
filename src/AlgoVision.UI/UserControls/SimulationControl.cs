@@ -7,11 +7,13 @@ using AlgoVision.DataAccess.Repositories;
 using AlgoVision.Engine.Benchmark;
 using AlgoVision.Engine.Simulation;
 using AlgoVision.UI.Components;
+using Microsoft.EntityFrameworkCore;
 
 namespace AlgoVision.UI.UserControls;
 
 public class SimulationControl : UserControl
 {
+    private readonly UserDto _currentUser;
     private readonly SimulationEngine _engine = new();
     private VisualizerCanvas _canvas = null!;
     private ComboBox _cboAlgorithm = null!;
@@ -27,6 +29,7 @@ public class SimulationControl : UserControl
     private Button _btnReset = null!;
     private TrackBar _tbSpeed = null!;
     private Button _btnSave = null!;
+    private Button _btnLoadDataset = null!;
 
     private Label _lblStepCounter = null!;
     private Label _lblComparisons = null!;
@@ -35,8 +38,9 @@ public class SimulationControl : UserControl
     private Label _lblDescription = null!;
     private RichTextBox _rtbPseudocode = null!;
 
-    public SimulationControl()
+    public SimulationControl(UserDto currentUser)
     {
+        _currentUser = currentUser;
         InitializeUI();
         WireEvents();
     }
@@ -103,8 +107,8 @@ public class SimulationControl : UserControl
         {
             Location = new Point(705, 11),
             Width = 65,
-            Minimum = 1,
-            Maximum = 1000,
+            Minimum = -1_000_000,
+            Maximum = 1_000_000,
             Value = 42,
             Visible = false,
             Font = new Font("Segoe UI", 9.5f)
@@ -185,6 +189,8 @@ public class SimulationControl : UserControl
 
         _btnSave = CreateButton("💾 Simülasyonu Kaydet", 600, 12, 170, 34, Color.FromArgb(39, 174, 96));
         _btnSave.Click += async (s, e) => await SaveSimulationAsync();
+        _btnLoadDataset = CreateButton("📂 Kayıtlı Veri", 780, 12, 130, 34, Color.FromArgb(108, 92, 231));
+        _btnLoadDataset.Click += async (s, e) => await LoadSavedDatasetAsync();
 
         // Metrics Banner
         _lblStepCounter = CreateMetricLabel("Adım: 0 / 0", 12, 58, 140);
@@ -206,7 +212,7 @@ public class SimulationControl : UserControl
         bottomPanel.Controls.AddRange(new Control[]
         {
             _btnPlay, _btnStepBackward, _btnStepForward, _btnReset,
-            lblSpeed, _tbSpeed, _btnSave,
+            lblSpeed, _tbSpeed, _btnSave, _btnLoadDataset,
             _lblStepCounter, _lblComparisons, _lblSwaps, _lblTime, _lblDescription
         });
 
@@ -399,6 +405,8 @@ public class SimulationControl : UserControl
         try
         {
             var parts = _txtCustomData.Text.Split(new[] { ',', ' ', ';' }, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length is < 1 or > 100)
+                throw new ArgumentException("Simülasyon girdisi 1 ile 100 arasında tam sayı içermelidir.");
             var array = parts.Select(int.Parse).ToArray();
 
             var algoType = GetSelectedAlgorithmType();
@@ -475,13 +483,21 @@ public class SimulationControl : UserControl
             using var context = new AlgoVisionDbContext();
             var uow = new UnitOfWork(context);
 
-            var firstUser = (await uow.Users.GetAllAsync()).FirstOrDefault();
             var algoType = GetSelectedAlgorithmType();
             var algoEntity = (await uow.Algorithms.FindAsync(a => a.Type == algoType)).FirstOrDefault();
+            if (algoEntity == null)
+                throw new InvalidOperationException("Seçili algoritma veritabanı kataloğunda bulunamadı. Veritabanını yeniden başlatın.");
+
+            var inputParts = _txtCustomData.Text.Split(new[] { ',', ' ', ';' }, StringSplitOptions.RemoveEmptyEntries);
+            var inputData = JsonSerializer.Serialize(inputParts.Select(int.Parse).ToArray());
+            var dataset = new SavedDataset(_currentUser.Id, $"{_cboAlgorithm.Text} - {DateTime.Now:yyyy-MM-dd HH:mm}", inputData, "IntegerArray", inputParts.Length);
+            await uow.SavedDatasets.AddAsync(dataset);
+            await uow.SaveChangesAsync();
 
             var sim = new Simulation(
-                userId: firstUser?.Id ?? 1,
-                algorithmId: algoEntity?.Id ?? 1,
+                userId: _currentUser.Id,
+                algorithmId: algoEntity.Id,
+                datasetId: dataset.Id,
                 note: $"{_cboAlgorithm.Text} - {_engine.Steps.Count} Adım"
             )
             {
@@ -490,6 +506,14 @@ public class SimulationControl : UserControl
 
             await uow.Simulations.AddAsync(sim);
             await uow.SaveChangesAsync();
+
+            await uow.SimulationSteps.AddRangeAsync(_engine.Steps.Select(step => new SimulationStepEntity(
+                sim.Id,
+                step.StepNumber,
+                step.OperationType,
+                step.StateData,
+                step.Description,
+                JsonSerializer.Serialize(step.AffectedElements))));
 
             // Save performance result
             if (_engine.LastPerformance != null)
@@ -503,14 +527,76 @@ public class SimulationControl : UserControl
                     _engine.LastPerformance.ElementCount
                 );
                 await uow.PerformanceResults.AddAsync(perf);
-                await uow.SaveChangesAsync();
             }
+            await uow.SaveChangesAsync();
 
             MessageBox.Show("Simülasyon ve performans analizi veritabanına başarıyla kaydedildi!", "Başarılı", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         catch (Exception ex)
         {
             MessageBox.Show($"Kaydetme hatası: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+
+    private async Task LoadSavedDatasetAsync()
+    {
+        try
+        {
+            using var context = new AlgoVisionDbContext();
+            var datasets = await context.SavedDatasets.AsNoTracking()
+                .Where(d => d.UserId == _currentUser.Id)
+                .OrderByDescending(d => d.CreatedAt).ToListAsync();
+            if (datasets.Count == 0)
+            {
+                MessageBox.Show("Henüz kayıtlı veri kümeniz yok. Bir simülasyonu kaydettiğinizde girdisi de saklanır.", "Kayıtlı veriler", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            using var picker = new Form { Text = "Veri kümesi seçin", ClientSize = new Size(440, 330), StartPosition = FormStartPosition.CenterParent, FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false };
+            var list = new ListBox { Dock = DockStyle.Fill, DisplayMember = nameof(SavedDataset.Name), DataSource = datasets };
+            var actions = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 48, FlowDirection = FlowDirection.RightToLeft };
+            var load = new Button { Text = "Yükle", DialogResult = DialogResult.OK, Width = 90 };
+            var rename = new Button { Text = "Adını değiştir", Width = 110 };
+            var delete = new Button { Text = "Sil", Width = 90 };
+            var cancel = new Button { Text = "İptal", DialogResult = DialogResult.Cancel, Width = 90 };
+            actions.Controls.Add(load);
+            actions.Controls.Add(rename);
+            actions.Controls.Add(delete);
+            actions.Controls.Add(cancel);
+            picker.Controls.Add(list);
+            picker.Controls.Add(actions);
+            picker.AcceptButton = load;
+            picker.CancelButton = cancel;
+            delete.Click += async (_, _) =>
+            {
+                if (list.SelectedItem is not SavedDataset toDelete) return;
+                if (MessageBox.Show($"'{toDelete.Name}' veri kümesi silinsin mi?", "Onay", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+                await context.SavedDatasets.Where(d => d.Id == toDelete.Id && d.UserId == _currentUser.Id).ExecuteDeleteAsync();
+                datasets.Remove(toDelete);
+                list.DataSource = null;
+                list.DataSource = datasets;
+            };
+            rename.Click += async (_, _) =>
+            {
+                if (list.SelectedItem is not SavedDataset toRename) return;
+                var newName = Microsoft.VisualBasic.Interaction.InputBox("Veri kümesinin yeni adını girin:", "Veri kümesini yeniden adlandır", toRename.Name).Trim();
+                if (string.IsNullOrWhiteSpace(newName)) return;
+                await context.SavedDatasets.Where(d => d.Id == toRename.Id && d.UserId == _currentUser.Id)
+                    .ExecuteUpdateAsync(setters => setters.SetProperty(d => d.Name, newName));
+                var selectedId = toRename.Id;
+                datasets = await context.SavedDatasets.AsNoTracking().Where(d => d.UserId == _currentUser.Id).OrderByDescending(d => d.CreatedAt).ToListAsync();
+                list.DataSource = null;
+                list.DataSource = datasets;
+                list.SelectedItem = datasets.FirstOrDefault(d => d.Id == selectedId);
+            };
+            if (picker.ShowDialog(this) != DialogResult.OK || list.SelectedItem is not SavedDataset selected) return;
+            var values = JsonSerializer.Deserialize<int[]>(selected.Data) ?? Array.Empty<int>();
+            _txtCustomData.Text = string.Join(", ", values);
+            LoadAndStartSimulation();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Kayıtlı veri yüklenemedi: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 }

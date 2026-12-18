@@ -2,20 +2,26 @@ using AlgoVision.AI.Services;
 using AlgoVision.Core.DTOs;
 using AlgoVision.DataAccess.Context;
 using AlgoVision.DataAccess.Repositories;
+using AlgoVision.Core.Entities;
+using Microsoft.EntityFrameworkCore;
 
 namespace AlgoVision.UI.UserControls;
 
 public class AIAssistantControl : UserControl
 {
+    private readonly UserDto _currentUser;
+    private int? _conversationId;
     private readonly AIService _aiService = new();
     private RichTextBox _rtbChat = null!;
     private TextBox _txtPrompt = null!;
     private Button _btnSend = null!;
     private ComboBox _cboSelectedAlgo = null!;
 
-    public AIAssistantControl()
+    public AIAssistantControl(UserDto currentUser)
     {
+        _currentUser = currentUser;
         InitializeUI();
+        LoadLatestConversationAsync();
     }
 
     private void InitializeUI()
@@ -63,8 +69,12 @@ public class AIAssistantControl : UserControl
 
         var btnQuiz = CreateQuickButton("🎯 Mini Quiz", 606, 9, 110, Color.FromArgb(46, 204, 113));
         btnQuiz.Click += async (s, e) => await GenerateQuiz();
+        var btnNewChat = CreateQuickButton("＋ Yeni Sohbet", 724, 9, 115, Color.FromArgb(70, 80, 100));
+        btnNewChat.Click += async (_, _) => await StartNewConversationAsync();
+        var btnHistory = CreateQuickButton("Geçmiş", 846, 9, 90, Color.FromArgb(70, 80, 100));
 
-        topBar.Controls.AddRange(new Control[] { lblAlgo, _cboSelectedAlgo, btnExplain, btnComplexity, btnQuiz });
+        btnHistory.Click += async (_, _) => await ChooseConversationAsync();
+        topBar.Controls.AddRange(new Control[] { lblAlgo, _cboSelectedAlgo, btnExplain, btnComplexity, btnQuiz, btnNewChat, btnHistory });
 
         // Bottom Input Panel
         var bottomPanel = new Panel
@@ -197,6 +207,7 @@ public class AIAssistantControl : UserControl
         });
 
         AppendAssistantMessage(response.Content);
+        await PersistMessagesAsync(text, response.Content);
 
         _btnSend.Enabled = true;
         _btnSend.Text = "Gönder ➤";
@@ -206,17 +217,25 @@ public class AIAssistantControl : UserControl
     {
         var algo = _cboSelectedAlgo.Text;
         AppendUserMessage($"'{algo}' algoritmasının çalışma mantığını açıklar mısın?");
-        var response = await _aiService.ExplainAlgorithmAsync(algo, "// Sözde kod");
+        var metadata = FindAlgorithm(algo);
+        var response = await _aiService.ExplainAlgorithmAsync(algo, metadata?.Pseudocode ?? "Algoritma açıklaması mevcut değil.");
         AppendAssistantMessage(response.Content);
+        await PersistMessagesAsync($"'{algo}' algoritmasının çalışma mantığını açıklar mısın?", response.Content);
     }
 
     private async Task ExplainComplexity()
     {
         var algo = _cboSelectedAlgo.Text;
         AppendUserMessage($"'{algo}' için Big O karmaşıklığı detayları nelerdir?");
-        var response = await _aiService.ExplainComplexityAsync(algo, "O(n log n)", "O(1)");
+        var metadata = FindAlgorithm(algo);
+        var response = await _aiService.ExplainComplexityAsync(algo, metadata?.WorstCaseComplexity ?? "bilinmiyor", metadata?.SpaceComplexity ?? "bilinmiyor");
         AppendAssistantMessage(response.Content);
+        await PersistMessagesAsync($"'{algo}' için karmaşıklık analizi", response.Content);
     }
+
+    private static AlgoVision.Core.Interfaces.IAlgorithm? FindAlgorithm(string name) =>
+        AlgoVision.Algorithms.Abstractions.AlgorithmFactory.GetAll()
+            .FirstOrDefault(a => a.Name.Contains(name, StringComparison.OrdinalIgnoreCase) || name.Contains(a.Name, StringComparison.OrdinalIgnoreCase));
 
     private async Task GenerateQuiz()
     {
@@ -224,5 +243,105 @@ public class AIAssistantControl : UserControl
         AppendUserMessage($"'{algo}' ile ilgili kendimi test edebileceğim bir mini quiz hazırlar mısın?");
         var response = await _aiService.GenerateQuizAsync(algo);
         AppendAssistantMessage(response.Content);
+        await PersistMessagesAsync($"'{algo}' mini quiz", response.Content);
+    }
+
+    private async Task LoadLatestConversationAsync()
+    {
+        try
+        {
+            using var context = new AlgoVisionDbContext();
+            var uow = new UnitOfWork(context);
+            var conversation = (await uow.AIConversations.FindAsync(c => c.UserId == _currentUser.Id))
+                .OrderByDescending(c => c.CreatedAt).FirstOrDefault();
+            if (conversation == null) return;
+            _conversationId = conversation.Id;
+            var messages = (await uow.AIConversationMessages.FindAsync(m => m.ConversationId == conversation.Id)).OrderBy(m => m.CreatedAt);
+            foreach (var message in messages)
+            {
+                if (message.Role == "user") AppendUserMessage(message.Content);
+                else if (message.Role == "assistant") AppendAssistantMessage(message.Content);
+            }
+        }
+        catch (Exception ex)
+        {
+            AppendSystemMessage($"Konuşma geçmişi yüklenemedi: {ex.Message}");
+        }
+    }
+
+    private async Task StartNewConversationAsync()
+    {
+        try
+        {
+            using var context = new AlgoVisionDbContext();
+            var conversation = new AIConversation(_currentUser.Id, $"{_cboSelectedAlgo.Text} sohbeti - {DateTime.Now:yyyy-MM-dd HH:mm}");
+            await context.AIConversations.AddAsync(conversation);
+            await context.SaveChangesAsync();
+            _conversationId = conversation.Id;
+            _rtbChat.Clear();
+            AppendSystemMessage("Yeni sohbet başladı. Algoritma veya karmaşıklık hakkında soru sorabilirsiniz.");
+        }
+        catch (Exception ex) { AppendSystemMessage($"Yeni sohbet başlatılamadı: {ex.Message}"); }
+    }
+
+    private async Task ChooseConversationAsync()
+    {
+        try
+        {
+            using var context = new AlgoVisionDbContext();
+            var conversations = await context.AIConversations.AsNoTracking()
+                .Where(c => c.UserId == _currentUser.Id).OrderByDescending(c => c.CreatedAt).ToListAsync();
+            if (conversations.Count == 0)
+            {
+                MessageBox.Show("Kayıtlı sohbet bulunmuyor.", "Sohbet geçmişi", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            using var picker = new Form { Text = "Sohbet geçmişi", ClientSize = new Size(480, 340), StartPosition = FormStartPosition.CenterParent, FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false };
+            var list = new ListBox { Dock = DockStyle.Fill, DisplayMember = nameof(AIConversation.Title), DataSource = conversations };
+            var open = new Button { Text = "Aç", Width = 90, DialogResult = DialogResult.OK };
+            var cancel = new Button { Text = "Kapat", Width = 90, DialogResult = DialogResult.Cancel };
+            var actions = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 48, FlowDirection = FlowDirection.RightToLeft };
+            actions.Controls.Add(open);
+            actions.Controls.Add(cancel);
+            picker.Controls.Add(list);
+            picker.Controls.Add(actions);
+            picker.AcceptButton = open;
+            picker.CancelButton = cancel;
+            if (picker.ShowDialog(this) != DialogResult.OK || list.SelectedItem is not AIConversation selected) return;
+
+            var messages = await context.AIConversationMessages.AsNoTracking().Where(m => m.ConversationId == selected.Id).OrderBy(m => m.CreatedAt).ToListAsync();
+            _conversationId = selected.Id;
+            _rtbChat.Clear();
+            AppendSystemMessage(selected.Title);
+            foreach (var message in messages)
+            {
+                if (message.Role == "user") AppendUserMessage(message.Content);
+                else if (message.Role == "assistant") AppendAssistantMessage(message.Content);
+            }
+        }
+        catch (Exception ex) { AppendSystemMessage($"Sohbet geçmişi açılamadı: {ex.Message}"); }
+    }
+
+    private async Task PersistMessagesAsync(string userText, string assistantText)
+    {
+        try
+        {
+            using var context = new AlgoVisionDbContext();
+            var uow = new UnitOfWork(context);
+            if (_conversationId is null)
+            {
+                var conversation = new AIConversation(_currentUser.Id, $"{_cboSelectedAlgo.Text} sohbeti");
+                await uow.AIConversations.AddAsync(conversation);
+                await uow.SaveChangesAsync();
+                _conversationId = conversation.Id;
+            }
+            await uow.AIConversationMessages.AddRangeAsync(new[]
+            {
+                new AIConversationMessage(_conversationId.Value, "user", userText),
+                new AIConversationMessage(_conversationId.Value, "assistant", assistantText)
+            });
+            await uow.SaveChangesAsync();
+        }
+        catch (Exception ex) { AppendSystemMessage($"Konuşma kaydedilemedi: {ex.Message}"); }
     }
 }

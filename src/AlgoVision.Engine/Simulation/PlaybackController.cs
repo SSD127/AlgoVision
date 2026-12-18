@@ -50,15 +50,16 @@ public class PlaybackController : IDisposable
         if (_isPlaying || _steps.Count == 0) return;
 
         _isPlaying = true;
-        _playCts = new CancellationTokenSource();
+        var playCts = new CancellationTokenSource();
+        _playCts = playCts;
         PlaybackStateChanged?.Invoke(true);
 
         try
         {
-            while (CanStepForward && !_playCts.Token.IsCancellationRequested)
+            while (CanStepForward && !playCts.Token.IsCancellationRequested)
             {
                 StepForward();
-                await Task.Delay(_delayMilliseconds, _playCts.Token);
+                await Task.Delay(_delayMilliseconds, playCts.Token);
             }
 
             if (!CanStepForward)
@@ -66,14 +67,19 @@ public class PlaybackController : IDisposable
                 PlaybackCompleted?.Invoke();
             }
         }
-        catch (TaskCanceledException)
+        catch (OperationCanceledException)
         {
             // Normal pause/stop cancellation
         }
         finally
         {
-            _isPlaying = false;
-            PlaybackStateChanged?.Invoke(false);
+            if (ReferenceEquals(_playCts, playCts))
+            {
+                _isPlaying = false;
+                _playCts = null;
+                PlaybackStateChanged?.Invoke(false);
+            }
+            playCts.Dispose();
         }
     }
 

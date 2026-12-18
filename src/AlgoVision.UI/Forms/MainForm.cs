@@ -1,4 +1,5 @@
 using AlgoVision.UI.UserControls;
+using AlgoVision.Core.DTOs;
 
 namespace AlgoVision.UI.Forms;
 
@@ -14,9 +15,12 @@ public partial class MainForm : Form
     private BenchmarkControl _benchmarkControl = null!;
     private AIAssistantControl _aiAssistantControl = null!;
     private ReportingControl _reportingControl = null!;
+    private UserDto _currentUser;
+    private Label _lblUser = null!;
 
-    public MainForm()
+    public MainForm(UserDto currentUser)
     {
+        _currentUser = currentUser;
         InitializeComponent();
         InitializeModules();
         SelectModule(_simulationControl, _navButtons[0]);
@@ -26,7 +30,7 @@ public partial class MainForm : Form
     {
         Text = "AlgoVision - Interactive Algorithm Learning & Analysis Platform";
         Size = new Size(1366, 820);
-        MinimumSize = new Size(1100, 700);
+        MinimumSize = new Size(1280, 700);
         StartPosition = FormStartPosition.CenterScreen;
         BackColor = Color.FromArgb(24, 24, 37);
 
@@ -57,9 +61,9 @@ public partial class MainForm : Form
             AutoSize = true
         };
 
-        var lblUser = new Label
+        _lblUser = new Label
         {
-            Text = "👤 Sistem Yöneticisi (Admin)",
+            Text = $"👤 {_currentUser.DisplayName ?? _currentUser.Username}",
             ForeColor = Color.FromArgb(46, 204, 113),
             Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
             Dock = DockStyle.Right,
@@ -68,7 +72,9 @@ public partial class MainForm : Form
             Padding = new Padding(0, 15, 15, 0)
         };
 
-        _headerPanel.Controls.Add(lblUser);
+        _lblUser.Cursor = Cursors.Hand;
+        _lblUser.Click += (_, _) => EditProfile();
+        _headerPanel.Controls.Add(_lblUser);
         _headerPanel.Controls.Add(lblSubtitle);
         _headerPanel.Controls.Add(lblBrand);
 
@@ -126,11 +132,11 @@ public partial class MainForm : Form
 
     private void InitializeModules()
     {
-        _simulationControl = new SimulationControl { Dock = DockStyle.Fill };
+        _simulationControl = new SimulationControl(_currentUser) { Dock = DockStyle.Fill };
         _libraryControl = new AlgorithmLibraryControl { Dock = DockStyle.Fill };
         _benchmarkControl = new BenchmarkControl { Dock = DockStyle.Fill };
-        _aiAssistantControl = new AIAssistantControl { Dock = DockStyle.Fill };
-        _reportingControl = new ReportingControl { Dock = DockStyle.Fill };
+        _aiAssistantControl = new AIAssistantControl(_currentUser) { Dock = DockStyle.Fill };
+        _reportingControl = new ReportingControl(_currentUser) { Dock = DockStyle.Fill };
     }
 
     private void HandleNavClick(int index, Button clickedBtn)
@@ -161,5 +167,13 @@ public partial class MainForm : Form
 
         _contentPanel.Controls.Clear();
         _contentPanel.Controls.Add(control);
+    }
+
+    private void EditProfile()
+    {
+        using var dialog = new ProfileForm(_currentUser);
+        if (dialog.ShowDialog(this) != DialogResult.OK || dialog.UpdatedUser == null) return;
+        _currentUser = dialog.UpdatedUser;
+        _lblUser.Text = $"👤 {_currentUser.DisplayName ?? _currentUser.Username}";
     }
 }

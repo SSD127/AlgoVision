@@ -1,6 +1,7 @@
 using AlgoVision.Core.Entities;
 using AlgoVision.Core.Enums;
 using Microsoft.EntityFrameworkCore;
+using AlgoVision.Core.Security;
 
 namespace AlgoVision.DataAccess.Context;
 
@@ -12,6 +13,14 @@ public static class DbInitializer
 
         if (await context.AlgorithmCategories.AnyAsync())
         {
+            // Upgrade the password from the original demo seed (which accidentally stored SHA-256("123")).
+            var oldDemoHash = "a665a45920422f9d417e4867efdc4fb8a04a1f3fff1fa07e998e86f7f7a27ae3";
+            var demo = await context.Users.FirstOrDefaultAsync(u => u.Username == "admin" && u.PasswordHash == oldDemoHash);
+            if (demo != null)
+            {
+                demo.PasswordHash = PasswordHasher.Hash("Admin123!");
+                await context.SaveChangesAsync();
+            }
             return; // DB has already been seeded
         }
 
@@ -159,14 +168,83 @@ return -1",
             if dist[u] + weight(u,v) < dist[v]:
                 dist[v] = dist[u] + weight(u,v)
                 pq.push((dist[v], v))",
-                "Ω((V + E) log V)", "Θ((V + E) log V)", "O((V + E) log V)", "O(V)", AlgorithmType.Dijkstra)
+                "Ω((V + E) log V)", "Θ((V + E) log V)", "O((V + E) log V)", "O(V)", AlgorithmType.Dijkstra),
+
+            new Algorithm(
+                graphCategory.Id,
+                "Depth-First Search (DFS)",
+                "Yığın (Stack) veya özyineleme kullanarak başlangıç düğümünden mümkün olduğunca derine inerek grafı dolaşan algoritma. Geri izleme (backtracking) ile tüm düğümleri ziyaret eder.",
+                @"DFS(start):
+    stack.push(start); visited.add(start)
+    while stack is not empty:
+        v = stack.pop()
+        for u in neighbors(v):
+            if u not in visited:
+                visited.add(u)
+                stack.push(u)",
+                "Ω(V + E)", "Θ(V + E)", "O(V + E)", "O(V)", AlgorithmType.DepthFirstSearch),
+
+            new Algorithm(
+                graphCategory.Id,
+                "Bellman-Ford En Kısa Yol Algoritması",
+                "Negatif ağırlıklı kenarlara sahip yönlü graflarda tek kaynaktan en kısa yolları bulan dinamik programlama tabanlı algoritma. Negatif döngüleri de tespit edebilir.",
+                @"BellmanFord(graph, source):
+    dist[source] = 0; dist[others] = ∞
+    repeat (V - 1) times:
+        for each edge (u, v, w):
+            if dist[u] + w < dist[v]:
+                dist[v] = dist[u] + w
+    for each edge (u, v, w):
+        if dist[u] + w < dist[v]:
+            report 'Negatif döngü var'",
+                "Ω(E)", "Θ(V·E)", "O(V·E)", "O(V)", AlgorithmType.BellmanFord),
+
+            new Algorithm(
+                graphCategory.Id,
+                "Floyd-Warshall En Kısa Yol Algoritması",
+                "Tüm düğüm çiftleri arasındaki en kısa yolları bulan dinamik programlama tabanlı algoritma. Negatif kenarlara izin verir ancak negatif döngülerle başa çıkamaz.",
+                @"FloydWarshall(graph):
+    dist[i][j] = weight(i,j) if edge exists, else ∞
+    dist[i][i] = 0
+    for k = 0 to V-1:
+        for i = 0 to V-1:
+            for j = 0 to V-1:
+                if dist[i][k] + dist[k][j] < dist[i][j]:
+                    dist[i][j] = dist[i][k] + dist[k][j]",
+                "Ω(V³)", "Θ(V³)", "O(V³)", "O(V²)", AlgorithmType.FloydWarshall),
+
+            new Algorithm(
+                graphCategory.Id,
+                "Prim Minimum Yayılan Ağaç Algoritması",
+                "Yönsüz ve ağırlıklı bir grafta minimum yayılan ağacı (MST) bulan açgözlü algoritma. Her adımda mevcut ağaca en düşük ağırlıklı kenarla bağlanan düğümü ekler.",
+                @"Prim(graph, start):
+    inMST = {start}; key[start] = 0
+    while inMST.size < V:
+        pick edge (u, v) with min weight
+            where u in inMST, v not in inMST
+        inMST.add(v)
+        MST.addEdge(u, v)",
+                "Ω(E log V)", "Θ(E log V)", "O(E log V)", "O(V)", AlgorithmType.Prim),
+
+            new Algorithm(
+                graphCategory.Id,
+                "Kruskal Minimum Yayılan Ağaç Algoritması",
+                "Yönsüz ağırlıklı grafta minimum yayılan ağacı (MST) bulan açgözlü algoritma. Tüm kenarları ağırlığa göre sıralar ve döngü oluşturmayan kenarları Union-Find yapısıyla MST'ye ekler.",
+                @"Kruskal(graph):
+    sort all edges by weight
+    initialize Union-Find for each vertex
+    for each edge (u, v, w) in sorted order:
+        if Find(u) != Find(v):
+            MST.addEdge(u, v, w)
+            Union(u, v)",
+                "Ω(E log E)", "Θ(E log E)", "O(E log E)", "O(V)", AlgorithmType.Kruskal)
         };
 
         context.Algorithms.AddRange(algorithms);
 
         // 3. Demo User
         // SHA256 of "Admin123!" for demo credentials
-        var demoUser = new User("admin", "admin@algovision.local", "a665a45920422f9d417e4867efdc4fb8a04a1f3fff1fa07e998e86f7f7a27ae3", "Sistem Yöneticisi");
+        var demoUser = new User("admin", "admin@algovision.local", PasswordHasher.Hash("Admin123!"), "Sistem Yöneticisi");
         context.Users.Add(demoUser);
 
         await context.SaveChangesAsync();

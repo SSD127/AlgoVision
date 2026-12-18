@@ -1,19 +1,26 @@
 using AlgoVision.Core.Entities;
+using AlgoVision.Core.DTOs;
+using AlgoVision.Core.Enums;
 using AlgoVision.DataAccess.Context;
 using AlgoVision.DataAccess.Repositories;
 using AlgoVision.Reporting.Exporters;
+using AlgoVision.UI.Forms;
+using Microsoft.EntityFrameworkCore;
+using System.Text.Json;
 
 namespace AlgoVision.UI.UserControls;
 
 public class ReportingControl : UserControl
 {
+    private readonly UserDto _currentUser;
     private DataGridView _gridSimulations = null!;
     private RichTextBox _rtbReportPreview = null!;
     private readonly ExcelExporter _excelExporter = new();
     private readonly PdfExporter _pdfExporter = new();
 
-    public ReportingControl()
+    public ReportingControl(UserDto currentUser)
     {
+        _currentUser = currentUser;
         InitializeUI();
         LoadSimulationsAsync();
     }
@@ -60,11 +67,11 @@ public class ReportingControl : UserControl
             Cursor = Cursors.Hand
         };
         btnExportExcel.FlatAppearance.BorderSize = 0;
-        btnExportExcel.Click += (s, e) => ExportExcel();
+        btnExportExcel.Click += async (s, e) => await ExportExcelAsync();
 
         var btnExportPdf = new Button
         {
-            Text = "📄 Raporu Kaydet (TXT/PDF)",
+            Text = "📄 Raporu Kaydet (PDF)",
             Location = new Point(580, 14),
             Size = new Size(190, 32),
             BackColor = Color.FromArgb(231, 76, 60),
@@ -74,9 +81,22 @@ public class ReportingControl : UserControl
             Cursor = Cursors.Hand
         };
         btnExportPdf.FlatAppearance.BorderSize = 0;
-        btnExportPdf.Click += (s, e) => ExportReport();
+        btnExportPdf.Click += async (s, e) => await ExportReportAsync();
 
-        topBar.Controls.AddRange(new Control[] { lblTitle, btnRefresh, btnExportExcel, btnExportPdf });
+        var btnReplay = new Button
+        {
+            Text = "▶ Kaydı yeniden aç",
+            Location = new Point(780, 14),
+            Size = new Size(160, 32),
+            BackColor = Color.FromArgb(108, 92, 231),
+            ForeColor = Color.White,
+            FlatStyle = FlatStyle.Flat,
+            Font = new Font("Segoe UI", 9f, FontStyle.Bold),
+            Cursor = Cursors.Hand
+        };
+        btnReplay.Click += async (_, _) => await ReplaySelectedAsync();
+
+        topBar.Controls.AddRange(new Control[] { lblTitle, btnRefresh, btnExportExcel, btnExportPdf, btnReplay });
 
         // Split: Left Grid, Right Report Preview
         var split = new SplitContainer
@@ -111,6 +131,9 @@ public class ReportingControl : UserControl
         _gridSimulations.Columns.Add("Date", "Tarih");
         _gridSimulations.Columns.Add("Note", "Simülasyon Notu");
         _gridSimulations.Columns.Add("Status", "Durum");
+        _gridSimulations.Columns.Add("Algorithm", "Algoritma");
+        _gridSimulations.Columns.Add("Comparisons", "Karşılaştırma");
+        _gridSimulations.Columns.Add("Swaps", "Yer Değiştirme");
 
         _gridSimulations.SelectionChanged += (s, e) => GenerateReportPreview();
 
@@ -137,12 +160,15 @@ public class ReportingControl : UserControl
         {
             using var context = new AlgoVisionDbContext();
             var uow = new UnitOfWork(context);
-            var simulations = await uow.Simulations.GetAllAsync();
+            var simulations = (await uow.Simulations.FindAsync(s => s.UserId == _currentUser.Id)).OrderByDescending(s => s.CreatedAt);
 
             _gridSimulations.Rows.Clear();
             foreach (var sim in simulations.OrderByDescending(s => s.CreatedAt))
             {
-                _gridSimulations.Rows.Add(sim.Id, sim.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm"), sim.Note ?? "Simülasyon", sim.Status);
+                var algo = (await uow.Algorithms.GetByIdAsync(sim.AlgorithmId))?.Name ?? "Bilinmeyen algoritma";
+                var performance = (await uow.PerformanceResults.FindAsync(p => p.SimulationId == sim.Id)).FirstOrDefault();
+                _gridSimulations.Rows.Add(sim.Id, sim.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm"), sim.Note ?? "Simülasyon", sim.Status,
+                    algo, performance?.Comparisons ?? 0, performance?.Swaps ?? 0);
             }
 
             if (_gridSimulations.Rows.Count > 0)
@@ -172,30 +198,34 @@ public class ReportingControl : UserControl
             $"Kayıt ID: {id}\n" +
             $"Tarih: {date}\n" +
             $"Açıklama: {note}\n" +
+            $"Algoritma: {row.Cells["Algorithm"].Value}\n" +
+            $"Karşılaştırma: {row.Cells["Comparisons"].Value}\n" +
+            $"Yer değiştirme: {row.Cells["Swaps"].Value}\n" +
             "------------------------------------------------------------\n" +
             "Bu simülasyon kaydını yukarıdaki 'Excel / CSV Aktar' veya\n" +
             "'Raporu Kaydet' butonlarına basarak dışa aktarabilirsiniz.\n" +
             "============================================================\n";
     }
 
-    private void ExportExcel()
+    private async Task ExportExcelAsync()
     {
+        var report = await GetSelectedReportAsync();
+        if (report == null) return;
         using var sfd = new SaveFileDialog
         {
             Filter = "CSV Dosyası (*.csv)|*.csv",
-            FileName = $"AlgoVision_Simulasyon_{DateTime.Now:yyyyMMdd_HHmmss}.csv"
+            FileName = $"AlgoVision_Simulasyon_{report.Value.Id}_{DateTime.Now:yyyyMMdd_HHmmss}.csv"
         };
 
         if (sfd.ShowDialog() == DialogResult.OK)
         {
             try
             {
-                var content = "Simulasyon ID,Tarih,Not,Durum\n";
-                foreach (DataGridViewRow r in _gridSimulations.Rows)
-                {
-                    content += $"{r.Cells[0].Value},{r.Cells[1].Value},\"{r.Cells[2].Value}\",{r.Cells[3].Value}\n";
-                }
-                File.WriteAllText(sfd.FileName, content);
+                var metrics = report.Value.Performance is { } p
+                    ? new MetricsSnapshot(p.Comparisons, p.Swaps, p.Comparisons + p.Swaps, p.ExecutionTimeMs, p.MemoryMetricBytes)
+                    : new MetricsSnapshot(0, 0, 0, 0);
+                var bytes = _excelExporter.ExportSimulationReport(report.Value.AlgorithmName, report.Value.Steps, metrics);
+                File.WriteAllBytes(sfd.FileName, bytes);
                 MessageBox.Show("CSV raporu başarıyla kaydedildi!", "Bilgi", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             catch (Exception ex)
@@ -205,19 +235,24 @@ public class ReportingControl : UserControl
         }
     }
 
-    private void ExportReport()
+    private async Task ExportReportAsync()
     {
+        var report = await GetSelectedReportAsync();
+        if (report == null) return;
         using var sfd = new SaveFileDialog
         {
-            Filter = "Metin Raporu (*.txt)|*.txt",
-            FileName = $"AlgoVision_Rapor_{DateTime.Now:yyyyMMdd_HHmmss}.txt"
+            Filter = "PDF Raporu (*.pdf)|*.pdf",
+            FileName = $"AlgoVision_Rapor_{report.Value.Id}_{DateTime.Now:yyyyMMdd_HHmmss}.pdf"
         };
 
         if (sfd.ShowDialog() == DialogResult.OK)
         {
             try
             {
-                File.WriteAllText(sfd.FileName, _rtbReportPreview.Text);
+                var metrics = report.Value.Performance is { } p
+                    ? new MetricsSnapshot(p.Comparisons, p.Swaps, p.Comparisons + p.Swaps, p.ExecutionTimeMs, p.MemoryMetricBytes)
+                    : new MetricsSnapshot(0, 0, 0, 0);
+                File.WriteAllBytes(sfd.FileName, _pdfExporter.ExportSimulationReport(report.Value.AlgorithmName, report.Value.Steps, metrics));
                 MessageBox.Show("Rapor başarıyla kaydedildi!", "Bilgi", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             catch (Exception ex)
@@ -225,5 +260,47 @@ public class ReportingControl : UserControl
                 MessageBox.Show(ex.Message, "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
+    }
+
+    private async Task<(int Id, string AlgorithmName, List<AlgoVision.Core.DTOs.SimulationStep> Steps, PerformanceResult? Performance)?> GetSelectedReportAsync()
+    {
+        if (_gridSimulations.SelectedRows.Count == 0)
+        {
+            MessageBox.Show("Önce raporlanacak bir simülasyon seçin.", "Bilgi", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return null;
+        }
+        try
+        {
+            var id = Convert.ToInt32(_gridSimulations.SelectedRows[0].Cells["Id"].Value);
+            using var context = new AlgoVisionDbContext();
+            var simulation = await context.Simulations.AsNoTracking().FirstOrDefaultAsync(s => s.Id == id && s.UserId == _currentUser.Id);
+            if (simulation == null) return null;
+            var algorithm = await context.Algorithms.AsNoTracking().FirstOrDefaultAsync(a => a.Id == simulation.AlgorithmId);
+            var storedSteps = await context.SimulationSteps.AsNoTracking().Where(s => s.SimulationId == id).OrderBy(s => s.StepNumber).ToListAsync();
+            var performance = await context.PerformanceResults.AsNoTracking().FirstOrDefaultAsync(p => p.SimulationId == id);
+            var steps = storedSteps.Select(s => new AlgoVision.Core.DTOs.SimulationStep(
+                s.StepNumber, s.Operation,
+                string.IsNullOrWhiteSpace(s.AffectedIndices) ? Array.Empty<int>() : JsonSerializer.Deserialize<int[]>(s.AffectedIndices) ?? Array.Empty<int>(),
+                s.StateData, s.Description, new MetricsSnapshot(0, 0, 0, 0))).ToList();
+            return (id, algorithm?.Name ?? "Algoritma", steps, performance);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Rapor verisi alınamadı: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return null;
+        }
+    }
+
+    private async Task ReplaySelectedAsync()
+    {
+        var report = await GetSelectedReportAsync();
+        if (report == null) return;
+        if (report.Value.Steps.Count == 0)
+        {
+            MessageBox.Show("Bu simülasyon kaydında yeniden oynatılabilecek adım yok.", "Kayıt bulunamadı", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+        using var replay = new SimulationReplayForm(report.Value.AlgorithmName, report.Value.Steps);
+        replay.ShowDialog(this);
     }
 }

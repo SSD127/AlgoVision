@@ -19,13 +19,18 @@ internal static class Program
         catch (Exception ex)
         {
             MessageBox.Show(
-                $"Veritabanı başlatılırken bir hata oluştu:\n{ex.Message}\n\nUygulama bellek içi modda çalışmaya devam edecektir.",
+                $"Veritabanı başlatılamadı:\n{ex.Message}\n\nAlgoVision kullanıcı verileri için SQLite gerektirdiğinden uygulama kapatılacak.",
                 "AlgoVision - Veritabanı Uyarısı",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Warning);
+            return;
         }
 
+        using var login = new LoginForm();
+        if (login.ShowDialog() != DialogResult.OK || login.SignedInUser == null)
+            return;
+
         // 2. Launch Main Application Shell
-        Application.Run(new MainForm());
+        Application.Run(new MainForm(login.SignedInUser));
     }
 }

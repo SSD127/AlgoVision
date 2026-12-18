@@ -2,6 +2,9 @@ using System.Drawing.Drawing2D;
 using AlgoVision.Core.DTOs;
 using AlgoVision.Core.Enums;
 using AlgoVision.Engine.Benchmark;
+using AlgoVision.Engine.Complexity;
+using AlgoVision.Algorithms.Abstractions;
+using AlgoVision.Reporting.Exporters;
 
 namespace AlgoVision.UI.UserControls;
 
@@ -118,8 +121,14 @@ public class BenchmarkControl : UserControl
         };
         _btnRun.FlatAppearance.BorderSize = 0;
         _btnRun.Click += (s, e) => RunBenchmark();
+        var btnCsv = new Button { Text = "Sonuçları CSV'ye aktar", Dock = DockStyle.Top, Height = 34, BackColor = Color.FromArgb(46, 204, 113), ForeColor = Color.White, FlatStyle = FlatStyle.Flat };
+        var btnPdf = new Button { Text = "Raporu PDF olarak aktar", Dock = DockStyle.Top, Height = 34, BackColor = Color.FromArgb(231, 76, 60), ForeColor = Color.White, FlatStyle = FlatStyle.Flat };
+        btnCsv.Click += (_, _) => ExportBenchmark(false);
+        btnPdf.Click += (_, _) => ExportBenchmark(true);
 
         leftPanel.Controls.Add(_btnRun);
+        leftPanel.Controls.Add(btnPdf);
+        leftPanel.Controls.Add(btnCsv);
         leftPanel.Controls.Add(_txtSizes);
         leftPanel.Controls.Add(lblSizes);
         leftPanel.Controls.Add(_cboDistribution);
@@ -187,11 +196,11 @@ public class BenchmarkControl : UserControl
                                  .Select(int.Parse)
                                  .OrderBy(x => x)
                                  .ToArray();
-            if (sizes.Length == 0) throw new Exception();
+            if (sizes.Length == 0 || sizes.Any(x => x < 1 || x > 10_000) || sizes.Distinct().Count() != sizes.Length) throw new Exception();
         }
         catch
         {
-            MessageBox.Show("Lütfen geçerli veri boyutları girin (örnek: 100, 500, 1000).", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show("1 ile 10.000 arasında, birbirinden farklı veri boyutları girin (örnek: 100, 500, 1000).", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
 
@@ -209,22 +218,56 @@ public class BenchmarkControl : UserControl
 
         Task.Run(() =>
         {
-            var results = _benchmarkService.RunBenchmark(selectedAlgos, sizes, dist);
-            _currentResults = results;
-
-            Invoke(new Action(() =>
+            try
             {
-                _gridResults.Rows.Clear();
-                foreach (var r in results)
-                {
-                    _gridResults.Rows.Add(r.AlgorithmName, r.DataSize, $"{r.ElapsedMilliseconds:F4}", r.Comparisons, r.Swaps);
-                }
+                var results = _benchmarkService.RunBenchmark(selectedAlgos, sizes, dist);
+                _currentResults = results;
 
-                _chartPanel.SetResults(results, sizes);
-                _btnRun.Enabled = true;
-                _btnRun.Text = "🚀 Testi Başlat";
-            }));
+                Invoke(new Action(() =>
+                {
+                    _gridResults.Rows.Clear();
+                    foreach (var r in results)
+                        _gridResults.Rows.Add(r.AlgorithmName, r.DataSize, $"{r.ElapsedMilliseconds:F4}", r.Comparisons, r.Swaps);
+
+                    _chartPanel.SetResults(results, sizes);
+                    _btnRun.Enabled = true;
+                    _btnRun.Text = "🚀 Testi Başlat";
+                }));
+            }
+            catch (Exception ex)
+            {
+                Invoke(new Action(() =>
+                {
+                    _btnRun.Enabled = true;
+                    _btnRun.Text = "🚀 Testi Başlat";
+                    MessageBox.Show($"Benchmark çalıştırılamadı: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }));
+            }
         });
+    }
+
+    private void ExportBenchmark(bool pdf)
+    {
+        if (_currentResults.Count == 0)
+        {
+            MessageBox.Show("Önce bir benchmark çalıştırın.", "Sonuç bulunamadı", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+        using var dialog = new SaveFileDialog
+        {
+            Filter = pdf ? "PDF Raporu (*.pdf)|*.pdf" : "CSV Dosyası (*.csv)|*.csv",
+            FileName = $"AlgoVision_Benchmark_{DateTime.Now:yyyyMMdd_HHmmss}.{(pdf ? "pdf" : "csv")}"
+        };
+        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+        try
+        {
+            var bytes = pdf
+                ? new PdfExporter().ExportBenchmarkReport("Algoritma Karşılaştırması", _currentResults)
+                : new ExcelExporter().ExportBenchmarkReport("Algoritma Karşılaştırması", _currentResults);
+            File.WriteAllBytes(dialog.FileName, bytes);
+            MessageBox.Show("Benchmark raporu dışa aktarıldı.", "Başarılı", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+        catch (Exception ex) { MessageBox.Show($"Rapor dışa aktarılamadı: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error); }
     }
 }
 
@@ -295,7 +338,7 @@ public class BenchmarkChartPanel : Control
         using (var titleFont = new Font("Segoe UI", 9.5f, FontStyle.Bold))
         using (var titleBrush = new SolidBrush(Color.White))
         {
-            g.DrawString("Çalışma Süresi (ms) vs Veri Boyutu (N)", titleFont, titleBrush, padLeft, 8);
+            g.DrawString("Düz çizgi: ölçülen süre   |   Kesikli çizgi: teorik en kötü durum (ölçeklenmiş)", titleFont, titleBrush, padLeft, 8);
         }
 
         // Group by algorithm
@@ -327,6 +370,29 @@ public class BenchmarkChartPanel : Control
                 g.DrawLines(linePen, points.ToArray());
             }
 
+            var algorithm = AlgorithmFactory.GetAll().FirstOrDefault(a => a.Name == group.Key);
+            if (algorithm != null && sortedItems.Count > 0)
+            {
+                var curve = ComplexityAnalyzer.GenerateTheoreticalCurve(algorithm.WorstCaseComplexity, _sizes);
+                var maxCurveValue = curve.Count == 0 ? 0 : curve.Max(point => point.Value);
+                if (maxCurveValue > 0)
+                {
+                    var theoreticalPoints = curve.Select(point =>
+                    {
+                        var index = Array.IndexOf(_sizes, point.N);
+                        var x = padLeft + ((float)index / Math.Max(1, _sizes.Length - 1)) * plotW;
+                        var scale = sortedItems[^1].ElapsedMilliseconds / maxCurveValue;
+                        var y = padTop + plotH - (float)((point.Value * scale / maxTime) * plotH);
+                        return new PointF(x, y);
+                    }).ToArray();
+                    if (theoreticalPoints.Length > 1)
+                    {
+                        using var theoryPen = new Pen(color, 1.5f) { DashStyle = DashStyle.Dash };
+                        g.DrawLines(theoryPen, theoreticalPoints);
+                    }
+                }
+            }
+
             // Draw point dots & legend
             using var ptBrush = new SolidBrush(color);
             foreach (var pt in points)
@@ -336,7 +402,8 @@ public class BenchmarkChartPanel : Control
 
             // Legend item
             int legendY = padTop + (i * 22);
-            g.FillRectangle(ptBrush, Width - padRight + 15, legendY + 3, 14, 10);
+            using (var solidLegend = new Pen(color, 2f)) g.DrawLine(solidLegend, Width - padRight + 12, legendY + 5, Width - padRight + 28, legendY + 5);
+            using (var dashedLegend = new Pen(color, 1.5f) { DashStyle = DashStyle.Dash }) g.DrawLine(dashedLegend, Width - padRight + 12, legendY + 11, Width - padRight + 28, legendY + 11);
             using var legBrush = new SolidBrush(Color.White);
             g.DrawString(group.Key, fontLabel, legBrush, Width - padRight + 35, legendY);
         }

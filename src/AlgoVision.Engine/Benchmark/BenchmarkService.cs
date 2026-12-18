@@ -7,14 +7,13 @@ namespace AlgoVision.Engine.Benchmark;
 
 public class BenchmarkService
 {
-    private static readonly Random _random = new(42);
-
     public static int[] GenerateDataset(int size, DatasetDistribution distribution)
     {
+        if (size is < 1 or > 1_000_000) throw new ArgumentOutOfRangeException(nameof(size), "Veri boyutu 1 ile 1.000.000 arasında olmalıdır.");
         var array = new int[size];
         for (int i = 0; i < size; i++)
         {
-            array[i] = _random.Next(1, size * 10);
+            array[i] = Random.Shared.Next(1, size * 10);
         }
 
         switch (distribution)
@@ -34,8 +33,8 @@ public class BenchmarkService
                 int swaps = Math.Max(1, size / 20);
                 for (int s = 0; s < swaps; s++)
                 {
-                    int i = _random.Next(0, size);
-                    int j = _random.Next(0, size);
+                    int i = Random.Shared.Next(0, size);
+                    int j = Random.Shared.Next(0, size);
                     (array[i], array[j]) = (array[j], array[i]);
                 }
                 break;
@@ -44,7 +43,7 @@ public class BenchmarkService
                 int uniqueCount = 5;
                 for (int i = 0; i < size; i++)
                 {
-                    array[i] = _random.Next(1, uniqueCount + 1);
+                    array[i] = Random.Shared.Next(1, uniqueCount + 1);
                 }
                 break;
 

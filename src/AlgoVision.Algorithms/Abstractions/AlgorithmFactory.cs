@@ -1,5 +1,6 @@
 using AlgoVision.Algorithms.Graphs;
 using AlgoVision.Algorithms.Searching;
+
 using AlgoVision.Algorithms.Sorting;
 using AlgoVision.Algorithms.Trees;
 using AlgoVision.Core.Enums;
@@ -29,7 +30,12 @@ public static class AlgorithmFactory
 
         // Graphs
         [AlgorithmType.BreadthFirstSearch] = () => new BreadthFirstSearchAlgorithm(),
-        [AlgorithmType.Dijkstra] = () => new DijkstraAlgorithm()
+        [AlgorithmType.DepthFirstSearch] = () => new DepthFirstSearchAlgorithm(),
+        [AlgorithmType.Dijkstra] = () => new DijkstraAlgorithm(),
+        [AlgorithmType.BellmanFord] = () => new BellmanFordAlgorithm(),
+        [AlgorithmType.FloydWarshall] = () => new FloydWarshallAlgorithm(),
+        [AlgorithmType.Prim] = () => new PrimAlgorithm(),
+        [AlgorithmType.Kruskal] = () => new KruskalAlgorithm()
     };
 
     public static IAlgorithm Create(AlgorithmType type)

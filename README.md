@@ -3,7 +3,9 @@
 > **Interactive Algorithm Learning & Analysis Platform**  
 > Nesne Tabanlı Programlama (NTP) Dönem Projesi
 
-AlgoVision; sıralama, arama, ağaç ve graf algoritmalarını etkileşimli biçimde görselleştiren, deneysel performanslarını (süre, karşılaştırma, yer değiştirme) ölçen ve yapay zekâ desteğiyle algoritmik düşünmeyi pekiştiren bir Windows masaüstü platformudur.
+AlgoVision; algoritmaları adım adım incelemek, deneysel performans ölçmek ve yapay zekâ desteğiyle algoritmik düşünmeyi pekiştirmek için geliştirilen bir Windows masaüstü platformudur. Mevcut simülasyon ekranı sıralama ve arama algoritmalarını görselleştirir; BST, BFS ve Dijkstra algoritmaları çekirdek algoritma kütüphanesinde yer alır.
+
+> **Geliştirme durumu:** DevExpress entegrasyonu sonraki aşamaya bırakılmıştır. Mevcut ekranlar standart Windows Forms kontrollerini kullanır.
 
 ---
 
@@ -28,10 +30,10 @@ AlgoVision; sıralama, arama, ağaç ve graf algoritmalarını etkileşimli biç
   - Çevrimdışı dayanıklılık (Offline fallback) ve güvenli anahtar yönetimi
 - **Veritabanı & Geçmiş Yönetimi:**
   - SQLite ve Entity Framework Core 8.0 Code-First
-  - Kullanıcı yönetimi ve güvenli SHA-256 parola hash'leme
-  - Simülasyonları, adımları ve performans ölçümlerini veritabanına kaydetme
+  - Kayıt, giriş ve profil düzenleme; parolalar rastgele tuzlu PBKDF2-SHA256 ile saklanır
+  - Kullanıcıya bağlı simülasyon, adım, performans, veri kümesi ve AI sohbet geçmişi
 - **Raporlama:**
-  - Geçmiş simülasyonları ve benchmark sonuçlarını CSV/Excel ve biçimlendirilmiş metin raporu olarak dışa aktarma
+  - Seçili simülasyonun adımlarını CSV ve PDF olarak dışa aktarma; geçmiş simülasyonları yeniden oynatma
 
 ---
 
@@ -48,7 +50,7 @@ AlgoVision/
 │   ├── AlgoVision.Business/      # İş servisleri, doğrulama, kullanıcı ve algoritma yönetimi
 │   ├── AlgoVision.AI/            # AI entegrasyonu, PromptBuilder, AIService, Offline fallback
 │   ├── AlgoVision.Reporting/     # Excel/CSV ve Rapor çıktı üreticileri
-│   └── AlgoVision.UI/            # Windows Forms & DevExpress uyumlu UI, VisualizerCanvas
+│   └── AlgoVision.UI/            # Windows Forms arayüzü, VisualizerCanvas (DevExpress sonraki aşama)
 ├── tests/
 │   ├── AlgoVision.Algorithms.Tests/
 │   ├── AlgoVision.Engine.Tests/
@@ -66,7 +68,7 @@ AlgoVision/
 ### Gereksinimler
 - **.NET 8.0 SDK** veya üzeri
 - **Visual Studio 2022 / 2026** (Windows Forms ve .NET masaüstü geliştirme paketi ile)
-- (Opsiyonel) DevExpress WinForms kontrolleri
+- DevExpress WinForms kontrolleri (sonraki geliştirme aşamasında entegre edilecek)
 
 ### Çalıştırma Adımları
 1. Projeyi Visual Studio ile açın:
@@ -78,7 +80,7 @@ AlgoVision/
    dotnet build
    dotnet run --project src/AlgoVision.UI
    ```
-3. Veritabanı (`algovision.db`), ilk çalıştırmada otomatik olarak oluşturulur ve başlangıç algoritma kataloğu ile örnek kullanıcı (`admin` / `Admin123!`) seed edilir.
+3. Veritabanı (`algovision.db`), ilk çalıştırmada otomatik oluşturulur. Örnek hesap: `admin` / `Admin123!`. İlk açılışta giriş veya yeni hesap oluşturma ekranı gelir. Demo parolasını profil ekranından değiştirebilirsiniz.
 
 ---
 
@@ -94,4 +96,4 @@ AI API anahtarınızı kaynak koduna yazmayınız. Ortam değişkeni olarak tan�
 ```powershell
 $env:ALGOVISION_AI_KEY="your-api-key-here"
 ```
-Anahtar tanımlanmadığında dahi yerel eğitim asistanı otomatik olarak devrede kalır.
+Anahtar tanımlanmadığında yerel eğitim asistanı devrede kalır. İlk kurulumdaki demo hesabı ders ve geliştirme amaçlıdır; gerçek dağıtım öncesi parola değişikliği ve hesap yapılandırması yapılmalıdır.

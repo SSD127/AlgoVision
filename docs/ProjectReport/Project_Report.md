@@ -2,7 +2,7 @@
 
 **Ders:** Nesne Tabanlı Programlama (NTP) Dönem Projesi  
 **Proje Adı:** AlgoVision - Interactive Algorithm Learning & Analysis Platform  
-**Platform:** C# / .NET 8 / Windows Forms / DevExpress  
+**Platform:** C# / .NET 8 / Windows Forms (DevExpress entegrasyonu sonraki geliştirme aşamasında)
 **Tarih:** 2026-11-07  
 
 ---
@@ -16,7 +16,7 @@ Kullanıcılar; sıralama (Bubble, Selection, Insertion, Merge, Quick, Heap), ar
 
 ## 2. Kullanılan Teknolojiler
 - **Programlama Dili:** C# 12 / .NET 8.0
-- **Arayüz (UI):** Windows Forms, DevExpress uyumlu bileşen mimarisi, özel GDI+ DoubleBuffered çizim motoru
+- **Arayüz (UI):** Windows Forms kontrolleri ve özel GDI+ DoubleBuffered çizim motoru
 - **Veritabanı / ORM:** SQLite, Entity Framework Core 8.0 Code-First
 - **Tasarım Mimarisi:** Katmanlı Mimari (N-Tier Clean Architecture)
 - **Tasarım Desenleri:** Strategy, Repository, Unit of Work, Factory, Dependency Injection
@@ -36,7 +36,7 @@ Kullanıcılar; sıralama (Bubble, Selection, Insertion, Merge, Quick, Heap), ar
 5. **`AlgoVision.Business`:** İş mantığı servisleri (AuthenticationService, AlgorithmService, ComparisonService), kurallar ve doğrulama.
 6. **`AlgoVision.AI`:** AI entegrasyonu, PromptBuilder, AIService, API anahtarı güvenliği ve çevrimdışı fallback mekanizması.
 7. **`AlgoVision.Reporting`:** Simülasyon ve benchmark sonuçlarını Excel (CSV) ve rapor formatında dışa aktarma servisleri.
-8. **`AlgoVision.UI`:** Windows Forms & DevExpress görsel bileşenleri, dashboard ve etkileşimli ekranlar.
+8. **`AlgoVision.UI`:** Windows Forms görsel bileşenleri, dashboard ve etkileşimli ekranlar. DevExpress entegrasyonu sonraki geliştirme aşamasındadır.
 9. **`Tests`:** xUnit ile algoritmalar, oynatma motoru ve servisler için kapsamlı birim testleri.
 
 ---
@@ -57,6 +57,6 @@ Simülasyon motoru, geri adım alma özelliğini sadece sayaçları azaltarak de
 ---
 
 ## 6. Güvenlik ve Yapay Zekâ Dayanıklılığı
-- Şifreler veritabanında asla düz metin olarak saklanmaz, SHA-256 hash ile korunur.
+- Şifreler rastgele tuz ile PBKDF2-SHA256 kullanılarak saklanır; eski SHA-256 kayıtları başarılı girişte güncellenir.
 - AI API anahtarları kaynak koda veya GitHub'a gömülmez; yerel yapılandırma veya ortam değişkenlerinden okunur.
 - İnternet kesintisi veya API kotası aşımı durumunda uygulama çökmez; built-in yerel eğitim asistanı otomatik devreye girer.
