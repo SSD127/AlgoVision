@@ -11,6 +11,13 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- appsettings.Local.json gitignore'da — API key burada saklanır, repoya gitmez -->
+    <None Update="appsettings.Local.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\AlgoVision.Core\AlgoVision.Core.csproj" />
     <ProjectReference Include="..\AlgoVision.Algorithms\AlgoVision.Algorithms.csproj" />
     <ProjectReference Include="..\AlgoVision.Engine\AlgoVision.Engine.csproj" />

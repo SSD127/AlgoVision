@@ -57,7 +57,13 @@ public class AIAssistantControl : UserControl
             "Linear Search",
             "Binary Search",
             "Binary Search Tree",
-            "Dijkstra"
+            "BFS (Breadth-First Search)",
+            "DFS (Depth-First Search)",
+            "Dijkstra",
+            "Bellman-Ford",
+            "Floyd-Warshall",
+            "Prim (MST)",
+            "Kruskal (MST)"
         });
         _cboSelectedAlgo.SelectedIndex = 0;
 
