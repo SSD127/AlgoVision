@@ -7,10 +7,11 @@ public class User : BaseEntity
     public string PasswordHash { get; set; } = string.Empty;
     public string? DisplayName { get; set; }
 
-    // Navigation properties
     public virtual ICollection<Simulation> Simulations { get; set; } = new List<Simulation>();
     public virtual ICollection<SavedDataset> SavedDatasets { get; set; } = new List<SavedDataset>();
     public virtual ICollection<AIConversation> AIConversations { get; set; } = new List<AIConversation>();
+    public virtual ICollection<Project> Projects { get; set; } = new List<Project>();
+    public virtual ICollection<IdeaSession> IdeaSessions { get; set; } = new List<IdeaSession>();
 
     public User() { }
 
@@ -19,6 +20,6 @@ public class User : BaseEntity
         Username = username;
         Email = email;
         PasswordHash = passwordHash;
-        DisplayName = displayName ?? username;
+        DisplayName = string.IsNullOrWhiteSpace(displayName) ? username : displayName.Trim();
     }
 }

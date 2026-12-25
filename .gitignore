@@ -26,6 +26,18 @@ appsettings.Local.json
 *.env
 secrets.json
 
+## Python / PolyMetric service
+services/PolyMetric/.venv/
+**/__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+## Temp extraction & sandbox folders
+*.zip
+temp_extract/
+algovision_extract*/
+
 ## OS & Office artifacts
 Thumbs.db
 ehthumbs.db

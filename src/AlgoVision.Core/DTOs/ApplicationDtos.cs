@@ -2,11 +2,18 @@ using AlgoVision.Core.Enums;
 
 namespace AlgoVision.Core.DTOs;
 
-public record UserDto(int Id, string Username, string Email, string? DisplayName, DateTime CreatedAt);
+public record UserDto(
+    int Id,
+    string Username,
+    string Email,
+    string? DisplayName,
+    DateTime CreatedAt);
 
-public record UserRegisterDto(string Username, string Email, string Password, string? DisplayName = null);
-
-public record UserLoginDto(string Username, string Password);
+public record UserRegisterDto(
+    string Username,
+    string Email,
+    string Password,
+    string? DisplayName = null);
 
 public record AlgorithmDto(
     int Id,
@@ -21,24 +28,48 @@ public record AlgorithmDto(
     string SpaceComplexity,
     AlgorithmType Type);
 
-public record BenchmarkRequestDto(
-    AlgorithmType AlgorithmType,
-    int[] DataSizes,
-    DatasetDistribution Distribution = DatasetDistribution.Random);
-
-public enum DatasetDistribution
-{
-    Random = 1,
-    Sorted = 2,
-    ReverseSorted = 3,
-    NearlySorted = 4,
-    FewUnique = 5
-}
-
 public record BenchmarkResultItemDto(
     string AlgorithmName,
+    AlgorithmType AlgorithmType,
     int DataSize,
+    DatasetDistribution Distribution,
     double ElapsedMilliseconds,
     long Comparisons,
     long Swaps,
-    long MemoryBytes);
+    long Operations,
+    long MemoryBytes,
+    string TheoreticalComplexity);
+
+public record ComparisonResultDto(
+    IReadOnlyList<BenchmarkResultItemDto> Items,
+    string FastestAlgorithm,
+    string FewestComparisonsAlgorithm,
+    string LowestMemoryAlgorithm,
+    string Summary);
+
+public class AIRequest
+{
+    public string Prompt { get; set; } = string.Empty;
+    public string? AlgorithmName { get; set; }
+    public string? Pseudocode { get; set; }
+    public MetricsSnapshot? Metrics { get; set; }
+    public AdvisorContextType ContextType { get; set; } = AdvisorContextType.General;
+    public string? EvidenceContext { get; set; }
+    public IReadOnlyList<(string Role, string Content)>? History { get; set; }
+}
+
+public class AIResponse
+{
+    public bool Success { get; set; }
+    public string Content { get; set; } = string.Empty;
+    public string? ErrorMessage { get; set; }
+    public bool IsFallback { get; set; }
+    public string ProviderName { get; set; } = "OfflineFallback";
+    public DateTime GeneratedAt { get; set; } = DateTime.UtcNow;
+
+    public static AIResponse CreateSuccess(string content, string providerName = "Gemini", bool isFallback = false) =>
+        new() { Success = true, Content = content, ProviderName = providerName, IsFallback = isFallback };
+
+    public static AIResponse CreateFailure(string error) =>
+        new() { Success = false, ErrorMessage = error, ProviderName = "Error" };
+}

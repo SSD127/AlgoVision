@@ -2,82 +2,126 @@ namespace AlgoVision.Core.DataStructures;
 
 public class Vertex<T> where T : notnull
 {
-    public int Id { get; set; }
-    public T Value { get; set; }
-    public string Label { get; set; }
-    public double X { get; set; }
-    public double Y { get; set; }
-    public bool IsVisited { get; set; }
+    public T Value { get; }
 
-    public Vertex(int id, T value, string? label = null, double x = 0, double y = 0)
+    public Vertex(T value)
     {
-        Id = id;
         Value = value;
-        Label = label ?? value.ToString() ?? id.ToString();
-        X = x;
-        Y = y;
     }
 
-    public override string ToString() => Label;
+    public override bool Equals(object? obj) => obj is Vertex<T> other && EqualityComparer<T>.Default.Equals(Value, other.Value);
+    public override int GetHashCode() => EqualityComparer<T>.Default.GetHashCode(Value);
+    public override string ToString() => Value?.ToString() ?? string.Empty;
 }
 
 public class Edge<T> where T : notnull
 {
-    public Vertex<T> Source { get; set; }
-    public Vertex<T> Destination { get; set; }
-    public double Weight { get; set; }
-    public bool IsDirected { get; set; }
-    public bool IsSelected { get; set; }
+    public Vertex<T> Source { get; }
+    public Vertex<T> Target { get; }
+    public double Weight { get; }
 
-    public Edge(Vertex<T> source, Vertex<T> destination, double weight = 1.0, bool isDirected = false)
+    public Edge(Vertex<T> source, Vertex<T> target, double weight = 1.0)
     {
         Source = source;
-        Destination = destination;
+        Target = target;
         Weight = weight;
-        IsDirected = isDirected;
     }
-
-    public override string ToString() => $"{Source.Label} -({Weight})-> {Destination.Label}";
 }
 
 public class Graph<T> where T : notnull
 {
-    public List<Vertex<T>> Vertices { get; } = new();
-    public List<Edge<T>> Edges { get; } = new();
+    private readonly Dictionary<T, Vertex<T>> _vertices = new();
+    private readonly Dictionary<T, List<Edge<T>>> _adjacencyList = new();
+    private readonly List<Edge<T>> _edges = new();
+
     public bool IsDirected { get; }
+    public IReadOnlyCollection<Vertex<T>> Vertices => _vertices.Values;
+    public IReadOnlyList<Edge<T>> Edges => _edges;
 
     public Graph(bool isDirected = false)
     {
         IsDirected = isDirected;
     }
 
-    public Vertex<T> AddVertex(int id, T value, string? label = null, double x = 0, double y = 0)
+    public Vertex<T> AddVertex(T value)
     {
-        var existing = Vertices.FirstOrDefault(v => v.Id == id);
-        if (existing != null) return existing;
+        if (_vertices.TryGetValue(value, out var existing))
+        {
+            return existing;
+        }
 
-        var vertex = new Vertex<T>(id, value, label, x, y);
-        Vertices.Add(vertex);
+        var vertex = new Vertex<T>(value);
+        _vertices[value] = vertex;
+        _adjacencyList[value] = new List<Edge<T>>();
         return vertex;
     }
 
-    public Edge<T> AddEdge(int sourceId, int destId, double weight = 1.0)
+    public void AddEdge(T sourceValue, T targetValue, double weight = 1.0)
     {
-        var src = Vertices.First(v => v.Id == sourceId);
-        var dest = Vertices.First(v => v.Id == destId);
-        var edge = new Edge<T>(src, dest, weight, IsDirected);
-        Edges.Add(edge);
-        return edge;
+        var source = AddVertex(sourceValue);
+        var target = AddVertex(targetValue);
+
+        var forward = new Edge<T>(source, target, weight);
+        _adjacencyList[sourceValue].Add(forward);
+        _edges.Add(forward);
+
+        if (!IsDirected)
+        {
+            var backward = new Edge<T>(target, source, weight);
+            _adjacencyList[targetValue].Add(backward);
+        }
     }
 
-    public IEnumerable<Edge<T>> GetOutgoingEdges(Vertex<T> vertex)
+    public IReadOnlyList<Edge<T>> GetNeighbors(T value) =>
+        _adjacencyList.TryGetValue(value, out var edges) ? edges : Array.Empty<Edge<T>>();
+
+    public bool ContainsVertex(T value) => _vertices.ContainsKey(value);
+}
+
+public class DisjointSet
+{
+    private readonly int[] _parent;
+    private readonly int[] _rank;
+
+    public DisjointSet(int size)
     {
-        return Edges.Where(e => e.Source.Id == vertex.Id || (!IsDirected && e.Destination.Id == vertex.Id));
+        _parent = new int[size];
+        _rank = new int[size];
+        for (int i = 0; i < size; i++)
+        {
+            _parent[i] = i;
+        }
     }
 
-    public void ResetState()
+    public int Find(int x)
     {
-        foreach (var v in Vertices) v.IsVisited = false;
-        foreach (var e in Edges) e.IsSelected = false;
+        if (_parent[x] != x)
+        {
+            _parent[x] = Find(_parent[x]);
+        }
+        return _parent[x];
+    }
+
+    public bool Union(int x, int y)
+    {
+        var rootX = Find(x);
+        var rootY = Find(y);
+        if (rootX == rootY) return false;
+
+        if (_rank[rootX] < _rank[rootY])
+        {
+            _parent[rootX] = rootY;
+        }
+        else if (_rank[rootX] > _rank[rootY])
+        {
+            _parent[rootY] = rootX;
+        }
+        else
+        {
+            _parent[rootY] = rootX;
+            _rank[rootX]++;
+        }
+
+        return true;
     }
 }

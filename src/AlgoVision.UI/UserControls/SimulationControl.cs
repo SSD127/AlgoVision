@@ -1,602 +1,276 @@
 using System.Text.Json;
+using AlgoVision.Application.UseCases;
+using AlgoVision.Business.Services;
 using AlgoVision.Core.DTOs;
-using AlgoVision.Core.Entities;
 using AlgoVision.Core.Enums;
-using AlgoVision.DataAccess.Context;
-using AlgoVision.DataAccess.Repositories;
 using AlgoVision.Engine.Benchmark;
 using AlgoVision.Engine.Simulation;
+using AlgoVision.Engine.Visualization;
 using AlgoVision.UI.Components;
-using Microsoft.EntityFrameworkCore;
+using DevExpress.XtraEditors;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace AlgoVision.UI.UserControls;
 
-public class SimulationControl : UserControl
+public class SimulationControl : XtraUserControl
 {
+    private readonly IServiceProvider _services;
     private readonly UserDto _currentUser;
     private readonly SimulationEngine _engine = new();
-    private VisualizerCanvas _canvas = null!;
-    private ComboBox _cboAlgorithm = null!;
-    private ComboBox _cboDatasetType = null!;
-    private NumericUpDown _nudSize = null!;
-    private TextBox _txtCustomData = null!;
-    private NumericUpDown _nudSearchTarget = null!;
-    private Label _lblTarget = null!;
+    private readonly VisualizationController _visController = new();
+    private readonly BenchmarkService _dataGen = new();
 
-    private Button _btnPlay = null!;
-    private Button _btnStepForward = null!;
-    private Button _btnStepBackward = null!;
-    private Button _btnReset = null!;
-    private TrackBar _tbSpeed = null!;
-    private Button _btnSave = null!;
-    private Button _btnLoadDataset = null!;
+    private readonly VisualizerCanvas _canvas = new() { Dock = DockStyle.Fill };
+    private readonly ComboBoxEdit _cboAlgorithm = new();
+    private readonly ComboBoxEdit _cboDist = new();
+    private readonly SpinEdit _spSize = new();
+    private readonly SpinEdit _spTarget = new();
+    private readonly TextEdit _txtData = new();
+    private readonly TrackBarControl _tbSpeed = new();
+    private readonly MemoEdit _memoPseudocode = new();
+    private readonly LabelControl _lblMetrics = new();
+    private readonly LabelControl _lblDescription = new();
 
-    private Label _lblStepCounter = null!;
-    private Label _lblComparisons = null!;
-    private Label _lblSwaps = null!;
-    private Label _lblTime = null!;
-    private Label _lblDescription = null!;
-    private RichTextBox _rtbPseudocode = null!;
+    private List<AlgorithmType> _algoList = new();
+    private int[] _currentArray = new[] { 45, 12, 89, 34, 70, 23, 6, 91, 55, 18, 62, 39 };
+    private int? _activeDatasetId;
 
-    public SimulationControl(UserDto currentUser)
+    public SimulationControl(IServiceProvider services, UserDto currentUser)
     {
+        _services = services;
         _currentUser = currentUser;
         InitializeUI();
         WireEvents();
+        PrepareCurrentAlgorithm();
     }
 
     private void InitializeUI()
     {
         Dock = DockStyle.Fill;
-        BackColor = Color.FromArgb(30, 30, 46);
 
-        // Top Control Panel
-        var topPanel = new Panel
-        {
-            Dock = DockStyle.Top,
-            Height = 110,
-            BackColor = Color.FromArgb(37, 37, 56),
-            Padding = new Padding(12)
-        };
+        var topPanel = new PanelControl { Dock = DockStyle.Top, Height = 96, Padding = new Padding(10) };
 
-        var lblAlgo = new Label { Text = "Algoritma:", ForeColor = Color.White, Location = new Point(12, 14), AutoSize = true, Font = new Font("Segoe UI", 9f, FontStyle.Bold) };
-        _cboAlgorithm = new ComboBox
-        {
-            Location = new Point(90, 10),
-            Width = 190,
-            DropDownStyle = ComboBoxStyle.DropDownList,
-            Font = new Font("Segoe UI", 9.5f)
-        };
-        _cboAlgorithm.Items.AddRange(new object[]
-        {
-            "Bubble Sort",
-            "Selection Sort",
-            "Insertion Sort",
-            "Merge Sort",
-            "Quick Sort",
-            "Heap Sort",
-            "Linear Search",
-            "Binary Search"
-        });
+        _algoList = Enum.GetValues<AlgorithmType>().ToList();
+        _cboAlgorithm.Properties.TextEditStyle = DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor;
+        foreach (var t in _algoList) _cboAlgorithm.Properties.Items.Add(t);
         _cboAlgorithm.SelectedIndex = 0;
+        _cboAlgorithm.SetBounds(85, 12, 200, 26);
 
-        var lblData = new Label { Text = "Veri Tipi:", ForeColor = Color.White, Location = new Point(295, 14), AutoSize = true, Font = new Font("Segoe UI", 9f, FontStyle.Bold) };
-        _cboDatasetType = new ComboBox
-        {
-            Location = new Point(365, 10),
-            Width = 140,
-            DropDownStyle = ComboBoxStyle.DropDownList,
-            Font = new Font("Segoe UI", 9.5f)
-        };
-        _cboDatasetType.Items.AddRange(new object[] { "Rastgele", "Sıralı", "Ters Sıralı", "Neredeyse Sıralı" });
-        _cboDatasetType.SelectedIndex = 0;
+        _cboDist.Properties.TextEditStyle = DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor;
+        _cboDist.Properties.Items.AddRange(new object[] { "Rastgele", "Sıralı", "Ters Sıralı", "Neredeyse Sıralı" });
+        _cboDist.SelectedIndex = 0;
+        _cboDist.SetBounds(360, 12, 130, 26);
 
-        var lblSize = new Label { Text = "Boyut:", ForeColor = Color.White, Location = new Point(520, 14), AutoSize = true, Font = new Font("Segoe UI", 9f, FontStyle.Bold) };
-        _nudSize = new NumericUpDown
-        {
-            Location = new Point(570, 11),
-            Width = 65,
-            Minimum = 5,
-            Maximum = 100,
-            Value = 15,
-            Font = new Font("Segoe UI", 9.5f)
-        };
+        _spSize.Properties.MinValue = 4;
+        _spSize.Properties.MaxValue = 60;
+        _spSize.Value = 12;
+        _spSize.SetBounds(545, 12, 65, 26);
 
-        _lblTarget = new Label { Text = "Hedef:", ForeColor = Color.White, Location = new Point(650, 14), AutoSize = true, Visible = false, Font = new Font("Segoe UI", 9f, FontStyle.Bold) };
-        _nudSearchTarget = new NumericUpDown
-        {
-            Location = new Point(705, 11),
-            Width = 65,
-            Minimum = -1_000_000,
-            Maximum = 1_000_000,
-            Value = 42,
-            Visible = false,
-            Font = new Font("Segoe UI", 9.5f)
-        };
+        _spTarget.Properties.MinValue = -10000;
+        _spTarget.Properties.MaxValue = 10000;
+        _spTarget.Value = 34;
+        _spTarget.SetBounds(675, 12, 70, 26);
 
-        var btnGenerate = new Button
-        {
-            Text = "Dizi Oluştur",
-            Location = new Point(785, 9),
-            Size = new Size(110, 30),
-            BackColor = Color.FromArgb(108, 92, 231),
-            ForeColor = Color.White,
-            FlatStyle = FlatStyle.Flat,
-            Font = new Font("Segoe UI", 9f, FontStyle.Bold),
-            Cursor = Cursors.Hand
-        };
-        btnGenerate.FlatAppearance.BorderSize = 0;
-        btnGenerate.Click += (s, e) => GenerateNewDataset();
+        var btnGen = new SimpleButton { Text = "Veri Üret", Location = new Point(756, 11), Size = new Size(95, 28) };
+        btnGen.Click += (_, _) => GenerateDataset();
 
-        // Custom data box
-        var lblCustom = new Label { Text = "Özel Veri:", ForeColor = Color.LightGray, Location = new Point(12, 58), AutoSize = true };
-        _txtCustomData = new TextBox
-        {
-            Location = new Point(90, 55),
-            Width = 680,
-            Font = new Font("Consolas", 10f),
-            Text = "45, 12, 89, 34, 70, 23, 6, 91, 55, 18, 62, 39, 81, 29, 99"
-        };
+        _txtData.SetBounds(85, 52, 660, 26);
+        _txtData.Text = string.Join(", ", _currentArray);
 
-        var btnLoadCustom = new Button
-        {
-            Text = "Yükle & Hazırla",
-            Location = new Point(785, 53),
-            Size = new Size(110, 30),
-            BackColor = Color.FromArgb(46, 204, 113),
-            ForeColor = Color.White,
-            FlatStyle = FlatStyle.Flat,
-            Font = new Font("Segoe UI", 9f, FontStyle.Bold),
-            Cursor = Cursors.Hand
-        };
-        btnLoadCustom.FlatAppearance.BorderSize = 0;
-        btnLoadCustom.Click += (s, e) => LoadAndStartSimulation();
+        var btnPrepare = new SimpleButton { Text = "Hazırla", Location = new Point(756, 51), Size = new Size(95, 28) };
+        btnPrepare.Click += (_, _) => PrepareCurrentAlgorithm();
+
+        var btnDatasets = new SimpleButton { Text = "Kayıtlı Veri", Location = new Point(860, 51), Size = new Size(105, 28) };
+        btnDatasets.Click += async (_, _) => await ManageDatasetsAsync();
 
         topPanel.Controls.AddRange(new Control[]
         {
-            lblAlgo, _cboAlgorithm,
-            lblData, _cboDatasetType,
-            lblSize, _nudSize,
-            _lblTarget, _nudSearchTarget,
-            btnGenerate,
-            lblCustom, _txtCustomData, btnLoadCustom
+            new LabelControl { Text = "Algoritma:", Location = new Point(12, 16) }, _cboAlgorithm,
+            new LabelControl { Text = "Dağılım:", Location = new Point(298, 16) }, _cboDist,
+            new LabelControl { Text = "Boyut:", Location = new Point(500, 16) }, _spSize,
+            new LabelControl { Text = "Hedef:", Location = new Point(622, 16) }, _spTarget,
+            btnGen,
+            new LabelControl { Text = "Girdi:", Location = new Point(12, 56) }, _txtData,
+            btnPrepare, btnDatasets
         });
 
-        // Bottom Metrics & Controls Panel
-        var bottomPanel = new Panel
-        {
-            Dock = DockStyle.Bottom,
-            Height = 135,
-            BackColor = Color.FromArgb(37, 37, 56),
-            Padding = new Padding(12)
-        };
+        var bottomPanel = new PanelControl { Dock = DockStyle.Bottom, Height = 112, Padding = new Padding(10) };
+        var btnPlay = new SimpleButton { Text = "▶ Oynat", Location = new Point(12, 10), Size = new Size(88, 32) };
+        var btnPause = new SimpleButton { Text = "⏸ Duraklat", Location = new Point(108, 10), Size = new Size(92, 32) };
+        var btnBack = new SimpleButton { Text = "◀ Geri", Location = new Point(208, 10), Size = new Size(82, 32) };
+        var btnFwd = new SimpleButton { Text = "İleri ▶", Location = new Point(298, 10), Size = new Size(82, 32) };
+        var btnReset = new SimpleButton { Text = "⏮ Sıfırla", Location = new Point(388, 10), Size = new Size(88, 32) };
+        var btnSave = new SimpleButton { Text = "💾 Simülasyonu Kaydet", Location = new Point(745, 10), Size = new Size(165, 32) };
 
-        _btnPlay = CreateButton("▶ Oynat", 12, 12, 90, 34, Color.FromArgb(52, 152, 219));
-        _btnStepBackward = CreateButton("◀ Geri", 110, 12, 80, 34, Color.FromArgb(70, 80, 100));
-        _btnStepForward = CreateButton("İleri ▶", 198, 12, 80, 34, Color.FromArgb(70, 80, 100));
-        _btnReset = CreateButton("⏮ Sıfırla", 286, 12, 85, 34, Color.FromArgb(120, 60, 60));
+        _tbSpeed.Properties.Minimum = 30;
+        _tbSpeed.Properties.Maximum = 1000;
+        _tbSpeed.Value = 280;
+        _tbSpeed.SetBounds(525, 10, 200, 32);
 
-        var lblSpeed = new Label { Text = "Hız:", ForeColor = Color.White, Location = new Point(390, 20), AutoSize = true, Font = new Font("Segoe UI", 9f, FontStyle.Bold) };
-        _tbSpeed = new TrackBar
-        {
-            Location = new Point(425, 12),
-            Width = 150,
-            Minimum = 30,
-            Maximum = 1000,
-            Value = 300,
-            TickStyle = TickStyle.None
-        };
+        btnPlay.Click += async (_, _) => await _engine.Playback.PlayAsync();
+        btnPause.Click += (_, _) => _engine.Playback.Pause();
+        btnBack.Click += (_, _) => _engine.Playback.StepBackward();
+        btnFwd.Click += (_, _) => _engine.Playback.StepForward();
+        btnReset.Click += (_, _) => _engine.Playback.Reset();
+        btnSave.Click += async (_, _) => await SaveSimulationAsync();
 
-        _btnSave = CreateButton("💾 Simülasyonu Kaydet", 600, 12, 170, 34, Color.FromArgb(39, 174, 96));
-        _btnSave.Click += async (s, e) => await SaveSimulationAsync();
-        _btnLoadDataset = CreateButton("📂 Kayıtlı Veri", 780, 12, 130, 34, Color.FromArgb(108, 92, 231));
-        _btnLoadDataset.Click += async (s, e) => await LoadSavedDatasetAsync();
-
-        // Metrics Banner
-        _lblStepCounter = CreateMetricLabel("Adım: 0 / 0", 12, 58, 140);
-        _lblComparisons = CreateMetricLabel("Karşılaştırma: 0", 160, 58, 150);
-        _lblSwaps = CreateMetricLabel("Yer Değiştirme: 0", 320, 58, 160);
-        _lblTime = CreateMetricLabel("Süre: 0.00 ms", 490, 58, 150);
-
-        _lblDescription = new Label
-        {
-            Text = "Algoritma başlatılmaya hazır.",
-            Location = new Point(12, 95),
-            AutoSize = false,
-            Width = 900,
-            Height = 30,
-            ForeColor = Color.FromArgb(241, 196, 15),
-            Font = new Font("Segoe UI", 9.5f, FontStyle.Bold)
-        };
+        _lblMetrics.SetBounds(12, 52, 880, 20);
+        _lblDescription.SetBounds(12, 78, 880, 22);
+        _lblDescription.Appearance.ForeColor = Color.FromArgb(250, 204, 21);
+        _lblDescription.Appearance.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
 
         bottomPanel.Controls.AddRange(new Control[]
         {
-            _btnPlay, _btnStepBackward, _btnStepForward, _btnReset,
-            lblSpeed, _tbSpeed, _btnSave, _btnLoadDataset,
-            _lblStepCounter, _lblComparisons, _lblSwaps, _lblTime, _lblDescription
+            btnPlay, btnPause, btnBack, btnFwd, btnReset,
+            new LabelControl { Text = "Hız:", Location = new Point(490, 18) }, _tbSpeed,
+            btnSave, _lblMetrics, _lblDescription
         });
 
-        // Center visualizer canvas
-        _canvas = new VisualizerCanvas { Dock = DockStyle.Fill };
-
-        // Right Pseudocode Sidebar
-        var rightPanel = new Panel
-        {
-            Dock = DockStyle.Right,
-            Width = 260,
-            BackColor = Color.FromArgb(28, 28, 42),
-            Padding = new Padding(8)
-        };
-        var lblCodeTitle = new Label
-        {
-            Text = "Sözde Kod (Pseudocode)",
-            Dock = DockStyle.Top,
-            Height = 28,
-            ForeColor = Color.FromArgb(108, 92, 231),
-            Font = new Font("Segoe UI", 10f, FontStyle.Bold)
-        };
-        _rtbPseudocode = new RichTextBox
-        {
-            Dock = DockStyle.Fill,
-            BackColor = Color.FromArgb(20, 20, 32),
-            ForeColor = Color.FromArgb(220, 220, 240),
-            Font = new Font("Consolas", 9.5f),
-            ReadOnly = true,
-            BorderStyle = BorderStyle.None
-        };
-        rightPanel.Controls.Add(_rtbPseudocode);
-        rightPanel.Controls.Add(lblCodeTitle);
+        var rightPanel = new PanelControl { Dock = DockStyle.Right, Width = 280, Padding = new Padding(8) };
+        var lblPseudo = new LabelControl { Text = "Sözde Kod (Pseudocode)", Dock = DockStyle.Top, Height = 24 };
+        _memoPseudocode.Dock = DockStyle.Fill;
+        _memoPseudocode.Properties.ReadOnly = true;
+        _memoPseudocode.Font = new Font("Consolas", 9.5f);
+        rightPanel.Controls.Add(_memoPseudocode);
+        rightPanel.Controls.Add(lblPseudo);
 
         Controls.Add(_canvas);
         Controls.Add(rightPanel);
-        Controls.Add(topPanel);
         Controls.Add(bottomPanel);
-    }
-
-    private Button CreateButton(string text, int x, int y, int w, int h, Color color)
-    {
-        var btn = new Button
-        {
-            Text = text,
-            Location = new Point(x, y),
-            Size = new Size(w, h),
-            BackColor = color,
-            ForeColor = Color.White,
-            FlatStyle = FlatStyle.Flat,
-            Font = new Font("Segoe UI", 9f, FontStyle.Bold),
-            Cursor = Cursors.Hand
-        };
-        btn.FlatAppearance.BorderSize = 0;
-        return btn;
-    }
-
-    private Label CreateMetricLabel(string text, int x, int y, int w)
-    {
-        return new Label
-        {
-            Text = text,
-            Location = new Point(x, y),
-            Size = new Size(w, 26),
-            ForeColor = Color.White,
-            Font = new Font("Segoe UI", 9f, FontStyle.Bold),
-            BackColor = Color.FromArgb(48, 48, 70),
-            TextAlign = ContentAlignment.MiddleCenter
-        };
+        Controls.Add(topPanel);
     }
 
     private void WireEvents()
     {
-        _cboAlgorithm.SelectedIndexChanged += (s, e) =>
+        _cboAlgorithm.SelectedIndexChanged += (_, _) => PrepareCurrentAlgorithm();
+        _tbSpeed.ValueChanged += (_, _) => _engine.Playback.SpeedDelayMs = _tbSpeed.Value;
+        _engine.Playback.StepChanged += (_, step) =>
         {
-            bool isSearch = _cboAlgorithm.Text.Contains("Search");
-            _lblTarget.Visible = isSearch;
-            _nudSearchTarget.Visible = isSearch;
-            UpdatePseudocodeView();
+            if (step == null) return;
+            _canvas.UpdateFrame(_visController.BuildFrame(step));
+            _lblMetrics.Text = $"Adım: {step.StepNumber}/{_engine.Playback.TotalSteps}  |  Karşılaştırma: {step.MetricsSnapshot.Comparisons}  |  Yer Değiştirme: {step.MetricsSnapshot.Swaps}  |  İşlem: {step.MetricsSnapshot.Operations}";
+            _lblDescription.Text = step.Description;
         };
-
-        _tbSpeed.Scroll += (s, e) =>
-        {
-            // Invert scale: higher slider value = faster (lower delay)
-            int delay = 1030 - _tbSpeed.Value;
-            _engine.Playback.SpeedDelayMs = delay;
-        };
-
-        _btnPlay.Click += async (s, e) =>
-        {
-            if (_engine.Playback.IsPlaying)
-            {
-                _engine.Playback.Pause();
-            }
-            else
-            {
-                await _engine.Playback.PlayAsync();
-            }
-        };
-
-        _btnStepForward.Click += (s, e) => _engine.Playback.StepForward();
-        _btnStepBackward.Click += (s, e) => _engine.Playback.StepBackward();
-        _btnReset.Click += (s, e) => _engine.Playback.Reset();
-
-        _engine.Playback.PlaybackStateChanged += isPlaying =>
-        {
-            if (InvokeRequired)
-            {
-                Invoke(new Action(() => UpdatePlayButton(isPlaying)));
-            }
-            else
-            {
-                UpdatePlayButton(isPlaying);
-            }
-        };
-
-        _engine.Playback.StepChanged += (step, currentIdx, totalSteps) =>
-        {
-            if (InvokeRequired)
-            {
-                Invoke(new Action(() => RenderStep(step, currentIdx, totalSteps)));
-            }
-            else
-            {
-                RenderStep(step, currentIdx, totalSteps);
-            }
-        };
-
-        UpdatePseudocodeView();
     }
 
-    private void UpdatePlayButton(bool isPlaying)
+    private void GenerateDataset()
     {
-        _btnPlay.Text = isPlaying ? "⏸ Duraklat" : "▶ Oynat";
-        _btnPlay.BackColor = isPlaying ? Color.FromArgb(230, 126, 34) : Color.FromArgb(52, 152, 219);
-    }
-
-    private void RenderStep(SimulationStep step, int currentIdx, int totalSteps)
-    {
-        _lblStepCounter.Text = $"Adım: {currentIdx + 1} / {totalSteps}";
-        _lblComparisons.Text = $"Karşılaştırma: {step.MetricsSnapshot.Comparisons}";
-        _lblSwaps.Text = $"Yer Değiştirme: {step.MetricsSnapshot.Swaps}";
-        _lblTime.Text = $"Süre: {step.MetricsSnapshot.ElapsedMilliseconds:F2} ms";
-        _lblDescription.Text = step.Description;
-
-        // Deserialize state array
-        try
-        {
-            if (!string.IsNullOrWhiteSpace(step.StateData))
-            {
-                int[] data;
-                if (step.StateData.TrimStart().StartsWith("["))
-                {
-                    data = JsonSerializer.Deserialize<int[]>(step.StateData) ?? Array.Empty<int>();
-                }
-                else
-                {
-                    var doc = JsonDocument.Parse(step.StateData);
-                    var arrProp = doc.RootElement.GetProperty("Array");
-                    data = JsonSerializer.Deserialize<int[]>(arrProp.GetRawText()) ?? Array.Empty<int>();
-                }
-
-                _canvas.UpdateState(data, step.AffectedElements, step.OperationType);
-            }
-        }
-        catch
-        {
-            // Fallback
-        }
-    }
-
-    private void GenerateNewDataset()
-    {
-        int size = (int)_nudSize.Value;
-        var dist = _cboDatasetType.SelectedIndex switch
+        var dist = _cboDist.SelectedIndex switch
         {
             1 => DatasetDistribution.Sorted,
             2 => DatasetDistribution.ReverseSorted,
             3 => DatasetDistribution.NearlySorted,
             _ => DatasetDistribution.Random
         };
-
-        var arr = BenchmarkService.GenerateDataset(size, dist);
-        _txtCustomData.Text = string.Join(", ", arr);
-        LoadAndStartSimulation();
+        _currentArray = _dataGen.GenerateDataset((int)_spSize.Value, dist);
+        _txtData.Text = string.Join(", ", _currentArray);
+        _activeDatasetId = null;
+        PrepareCurrentAlgorithm();
     }
 
-    private void LoadAndStartSimulation()
+    private void PrepareCurrentAlgorithm()
     {
+        if (_cboAlgorithm.SelectedIndex < 0) return;
+        var type = _algoList[_cboAlgorithm.SelectedIndex];
+
         try
         {
-            var parts = _txtCustomData.Text.Split(new[] { ',', ' ', ';' }, StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length is < 1 or > 100)
-                throw new ArgumentException("Simülasyon girdisi 1 ile 100 arasında tam sayı içermelidir.");
-            var array = parts.Select(int.Parse).ToArray();
+            var parsed = _txtData.Text
+                .Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(s => int.Parse(s.Trim()))
+                .ToArray();
+            if (parsed.Length > 0) _currentArray = parsed;
 
-            var algoType = GetSelectedAlgorithmType();
-
-            // If binary search, sort first if needed
-            if (algoType == AlgorithmType.BinarySearch)
+            object input = type switch
             {
-                Array.Sort(array);
-                _txtCustomData.Text = string.Join(", ", array);
-            }
-
-            object input = algoType switch
-            {
-                AlgorithmType.LinearSearch or AlgorithmType.BinarySearch =>
-                    new SearchInput(array, (int)_nudSearchTarget.Value),
-                _ => array
+                AlgorithmType.LinearSearch or AlgorithmType.BinarySearch => new SearchInput(_currentArray, (int)_spTarget.Value),
+                AlgorithmType.BinarySearchTree or AlgorithmType.BstInorderTraversal or AlgorithmType.BstPreorderTraversal or AlgorithmType.BstPostorderTraversal => new TreeInput(_currentArray),
+                AlgorithmType.BreadthFirstSearch or AlgorithmType.DepthFirstSearch or AlgorithmType.Dijkstra or AlgorithmType.BellmanFord or AlgorithmType.FloydWarshall or AlgorithmType.Prim or AlgorithmType.Kruskal => BuildSampleGraphInput(_currentArray),
+                _ => _currentArray
             };
 
-            _engine.SetupSimulation(algoType, input);
-            UpdatePseudocodeView();
+            _canvas.ClearState();
+            _engine.SetupSimulation(type, input);
+            if (_engine.CurrentAlgorithm != null)
+            {
+                _memoPseudocode.Text = $"{_engine.CurrentAlgorithm.Name}\r\n" +
+                                       $"Best: {_engine.CurrentAlgorithm.BestCaseComplexity} | Worst: {_engine.CurrentAlgorithm.WorstCaseComplexity} | Space: {_engine.CurrentAlgorithm.SpaceComplexity}\r\n\r\n" +
+                                       _engine.CurrentAlgorithm.Pseudocode;
+            }
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            XtraMessageBox.Show(ex.Message, "Simülasyon Hazırlama", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }
 
-    private AlgorithmType GetSelectedAlgorithmType()
+    private static GraphInput BuildSampleGraphInput(int[] seeds)
     {
-        return _cboAlgorithm.Text switch
+        int count = Math.Clamp(seeds.Length, 4, 8);
+        var nodes = Enumerable.Range(0, count).ToList();
+        var edges = new List<GraphEdgeDto>();
+        for (int i = 0; i < count; i++)
         {
-            "Bubble Sort" => AlgorithmType.BubbleSort,
-            "Selection Sort" => AlgorithmType.SelectionSort,
-            "Insertion Sort" => AlgorithmType.InsertionSort,
-            "Merge Sort" => AlgorithmType.MergeSort,
-            "Quick Sort" => AlgorithmType.QuickSort,
-            "Heap Sort" => AlgorithmType.HeapSort,
-            "Linear Search" => AlgorithmType.LinearSearch,
-            "Binary Search" => AlgorithmType.BinarySearch,
-            _ => AlgorithmType.BubbleSort
-        };
-    }
-
-    private void UpdatePseudocodeView()
-    {
-        var type = GetSelectedAlgorithmType();
-        try
-        {
-            var algo = AlgoVision.Algorithms.Abstractions.AlgorithmFactory.Create(type);
-            _rtbPseudocode.Text = $"// {algo.Name}\n" +
-                                  $"// Karmaşıklık:\n" +
-                                  $"// En İyi (Ω): {algo.BestCaseComplexity}\n" +
-                                  $"// Ortalama (Θ): {algo.AverageCaseComplexity}\n" +
-                                  $"// En Kötü (O): {algo.WorstCaseComplexity}\n" +
-                                  $"// Bellek: {algo.SpaceComplexity}\n\n" +
-                                  algo.Pseudocode;
+            int next = (i + 1) % count;
+            edges.Add(new GraphEdgeDto(i, next, Math.Max(1, Math.Abs(seeds[i % seeds.Length]) % 12 + 1)));
+            if (i + 2 < count)
+                edges.Add(new GraphEdgeDto(i, i + 2, Math.Max(1, Math.Abs(seeds[(i + 1) % seeds.Length]) % 15 + 1)));
         }
-        catch
-        {
-            _rtbPseudocode.Text = "// Algoritma sözde kodu";
-        }
+        return new GraphInput(nodes, edges, 0);
     }
 
     private async Task SaveSimulationAsync()
     {
-        if (_engine.Steps.Count == 0)
+        if (_engine.CurrentAlgorithm == null || _engine.Steps.Count == 0 || _engine.LastPerformance == null)
         {
-            MessageBox.Show("Kaydedilecek bir simülasyon bulunamadı. Lütfen önce simülasyonu başlatın.", "Bilgi", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            XtraMessageBox.Show("Kaydedilecek hazır bir simülasyon yok.", "Bilgi", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
 
         try
         {
-            using var context = new AlgoVisionDbContext();
-            var uow = new UnitOfWork(context);
+            using var scope = _services.CreateScope();
+            var useCase = scope.ServiceProvider.GetRequiredService<AlgorithmLabUseCase>();
+            await useCase.SaveSimulationAsync(
+                _currentUser.Id,
+                _engine.CurrentAlgorithm.Type,
+                _activeDatasetId,
+                _engine.Steps,
+                _engine.LastPerformance,
+                $"Kayıtlı veri ({_currentArray.Length} eleman)");
 
-            var algoType = GetSelectedAlgorithmType();
-            var algoEntity = (await uow.Algorithms.FindAsync(a => a.Type == algoType)).FirstOrDefault();
-            if (algoEntity == null)
-                throw new InvalidOperationException("Seçili algoritma veritabanı kataloğunda bulunamadı. Veritabanını yeniden başlatın.");
-
-            var inputParts = _txtCustomData.Text.Split(new[] { ',', ' ', ';' }, StringSplitOptions.RemoveEmptyEntries);
-            var inputData = JsonSerializer.Serialize(inputParts.Select(int.Parse).ToArray());
-            var dataset = new SavedDataset(_currentUser.Id, $"{_cboAlgorithm.Text} - {DateTime.Now:yyyy-MM-dd HH:mm}", inputData, "IntegerArray", inputParts.Length);
-            await uow.SavedDatasets.AddAsync(dataset);
-            await uow.SaveChangesAsync();
-
-            var sim = new Simulation(
-                userId: _currentUser.Id,
-                algorithmId: algoEntity.Id,
-                datasetId: dataset.Id,
-                note: $"{_cboAlgorithm.Text} - {_engine.Steps.Count} Adım"
-            )
-            {
-                Status = SimulationStatus.Completed
-            };
-
-            await uow.Simulations.AddAsync(sim);
-            await uow.SaveChangesAsync();
-
-            await uow.SimulationSteps.AddRangeAsync(_engine.Steps.Select(step => new SimulationStepEntity(
-                sim.Id,
-                step.StepNumber,
-                step.OperationType,
-                step.StateData,
-                step.Description,
-                JsonSerializer.Serialize(step.AffectedElements))));
-
-            // Save performance result
-            if (_engine.LastPerformance != null)
-            {
-                var perf = new PerformanceResult(
-                    sim.Id,
-                    _engine.LastPerformance.ExecutionTimeMs,
-                    _engine.LastPerformance.Comparisons,
-                    _engine.LastPerformance.Swaps,
-                    _engine.LastPerformance.MemoryMetricBytes,
-                    _engine.LastPerformance.ElementCount
-                );
-                await uow.PerformanceResults.AddAsync(perf);
-            }
-            await uow.SaveChangesAsync();
-
-            MessageBox.Show("Simülasyon ve performans analizi veritabanına başarıyla kaydedildi!", "Başarılı", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            XtraMessageBox.Show("Simülasyon ve performans ölçümü kaydedildi.", "Başarılı", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Kaydetme hatası: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            XtraMessageBox.Show(ex.Message, "Kayıt Hatası", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }
 
-    private async Task LoadSavedDatasetAsync()
+    private async Task ManageDatasetsAsync()
     {
-        try
-        {
-            using var context = new AlgoVisionDbContext();
-            var datasets = await context.SavedDatasets.AsNoTracking()
-                .Where(d => d.UserId == _currentUser.Id)
-                .OrderByDescending(d => d.CreatedAt).ToListAsync();
-            if (datasets.Count == 0)
-            {
-                MessageBox.Show("Henüz kayıtlı veri kümeniz yok. Bir simülasyonu kaydettiğinizde girdisi de saklanır.", "Kayıtlı veriler", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                return;
-            }
+        using var scope = _services.CreateScope();
+        var dsService = scope.ServiceProvider.GetRequiredService<DatasetService>();
+        var list = await dsService.GetUserDatasetsAsync(_currentUser.Id);
 
-            using var picker = new Form { Text = "Veri kümesi seçin", ClientSize = new Size(440, 330), StartPosition = FormStartPosition.CenterParent, FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false };
-            var list = new ListBox { Dock = DockStyle.Fill, DisplayMember = nameof(SavedDataset.Name), DataSource = datasets };
-            var actions = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 48, FlowDirection = FlowDirection.RightToLeft };
-            var load = new Button { Text = "Yükle", DialogResult = DialogResult.OK, Width = 90 };
-            var rename = new Button { Text = "Adını değiştir", Width = 110 };
-            var delete = new Button { Text = "Sil", Width = 90 };
-            var cancel = new Button { Text = "İptal", DialogResult = DialogResult.Cancel, Width = 90 };
-            actions.Controls.Add(load);
-            actions.Controls.Add(rename);
-            actions.Controls.Add(delete);
-            actions.Controls.Add(cancel);
-            picker.Controls.Add(list);
-            picker.Controls.Add(actions);
-            picker.AcceptButton = load;
-            picker.CancelButton = cancel;
-            delete.Click += async (_, _) =>
-            {
-                if (list.SelectedItem is not SavedDataset toDelete) return;
-                if (MessageBox.Show($"'{toDelete.Name}' veri kümesi silinsin mi?", "Onay", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-                await context.SavedDatasets.Where(d => d.Id == toDelete.Id && d.UserId == _currentUser.Id).ExecuteDeleteAsync();
-                datasets.Remove(toDelete);
-                list.DataSource = null;
-                list.DataSource = datasets;
-            };
-            rename.Click += async (_, _) =>
-            {
-                if (list.SelectedItem is not SavedDataset toRename) return;
-                var newName = Microsoft.VisualBasic.Interaction.InputBox("Veri kümesinin yeni adını girin:", "Veri kümesini yeniden adlandır", toRename.Name).Trim();
-                if (string.IsNullOrWhiteSpace(newName)) return;
-                await context.SavedDatasets.Where(d => d.Id == toRename.Id && d.UserId == _currentUser.Id)
-                    .ExecuteUpdateAsync(setters => setters.SetProperty(d => d.Name, newName));
-                var selectedId = toRename.Id;
-                datasets = await context.SavedDatasets.AsNoTracking().Where(d => d.UserId == _currentUser.Id).OrderByDescending(d => d.CreatedAt).ToListAsync();
-                list.DataSource = null;
-                list.DataSource = datasets;
-                list.SelectedItem = datasets.FirstOrDefault(d => d.Id == selectedId);
-            };
-            if (picker.ShowDialog(this) != DialogResult.OK || list.SelectedItem is not SavedDataset selected) return;
-            var values = JsonSerializer.Deserialize<int[]>(selected.Data) ?? Array.Empty<int>();
-            _txtCustomData.Text = string.Join(", ", values);
-            LoadAndStartSimulation();
-        }
-        catch (Exception ex)
+        var name = XtraInputBox.Show($"Mevcut diziyi kaydetmek için ad girin (veya boş bırakıp son kaydı yükleyin; toplam {list.Count} kayıt):", "Veri Kümesi", $"Dizi_{DateTime.Now:HHmm}");
+        if (!string.IsNullOrWhiteSpace(name))
         {
-            MessageBox.Show($"Kayıtlı veri yüklenemedi: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            var saved = await dsService.SaveDatasetAsync(_currentUser.Id, name, JsonSerializer.Serialize(_currentArray), "Array", _currentArray.Length);
+            _activeDatasetId = saved.Id;
+            XtraMessageBox.Show($"Veri kümesi '{saved.Name}' kaydedildi.", "Başarılı", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+        else if (list.Count > 0)
+        {
+            var latest = list[0];
+            var loaded = JsonSerializer.Deserialize<int[]>(latest.Data);
+            if (loaded != null && loaded.Length > 0)
+            {
+                _currentArray = loaded;
+                _activeDatasetId = latest.Id;
+                _txtData.Text = string.Join(", ", _currentArray);
+                PrepareCurrentAlgorithm();
+            }
         }
     }
 }

@@ -1,3 +1,5 @@
+using AlgoVision.Business.Mappers;
+using AlgoVision.Business.Validators;
 using AlgoVision.Core.DTOs;
 using AlgoVision.Core.Entities;
 using AlgoVision.Core.Enums;
@@ -15,112 +17,14 @@ public class AlgorithmService
         _uow = uow;
     }
 
-    public async Task<IReadOnlyList<AlgorithmCategory>> GetCategoriesAsync()
-    {
-        return await _uow.AlgorithmCategories.GetAllAsync();
-    }
-
-    public async Task<IReadOnlyList<AlgorithmDto>> GetAllAlgorithmsAsync()
-    {
-        var algorithms = await _uow.Algorithms.GetAllAsync();
-        var categories = (await _uow.AlgorithmCategories.GetAllAsync()).ToDictionary(c => c.Id, c => c.Name);
-
-        return algorithms.Select(a => new AlgorithmDto(
-            a.Id,
-            a.CategoryId,
-            categories.TryGetValue(a.CategoryId, out var catName) ? catName : "Genel",
-            a.Name,
-            a.Description,
-            a.Pseudocode,
-            a.BestCase,
-            a.AverageCase,
-            a.WorstCase,
-            a.SpaceComplexity,
-            a.Type
-        )).ToList();
-    }
-
-    public async Task<AlgorithmDto?> GetAlgorithmByIdAsync(int id)
-    {
-        var a = await _uow.Algorithms.GetByIdAsync(id);
-        if (a == null) return null;
-
-        var category = await _uow.AlgorithmCategories.GetByIdAsync(a.CategoryId);
-
-        return new AlgorithmDto(
-            a.Id,
-            a.CategoryId,
-            category?.Name ?? "Genel",
-            a.Name,
-            a.Description,
-            a.Pseudocode,
-            a.BestCase,
-            a.AverageCase,
-            a.WorstCase,
-            a.SpaceComplexity,
-            a.Type
-        );
-    }
-
-    public async Task<AlgorithmDto> AddAlgorithmAsync(AlgorithmDto dto)
-    {
-        if (string.IsNullOrWhiteSpace(dto.Name))
-        {
-            throw new ValidationException("Algoritma adı boş bırakılamaz.");
-        }
-        if (!await _uow.AlgorithmCategories.ExistsAsync(c => c.Id == dto.CategoryId))
-            throw new ValidationException("Seçilen kategori bulunamadı.");
-        if (await _uow.Algorithms.ExistsAsync(a => a.Type == dto.Type))
-            throw new ValidationException("Bu algoritma türü katalogda zaten mevcut.");
-
-        var algorithm = new Algorithm(
-            dto.CategoryId,
-            dto.Name.Trim(),
-            dto.Description,
-            dto.Pseudocode,
-            dto.BestCase,
-            dto.AverageCase,
-            dto.WorstCase,
-            dto.SpaceComplexity,
-            dto.Type
-        );
-
-        await _uow.Algorithms.AddAsync(algorithm);
-        await _uow.SaveChangesAsync();
-
-        return dto with { Id = algorithm.Id };
-    }
-
-    public async Task<AlgorithmDto> UpdateAlgorithmAsync(AlgorithmDto dto)
-    {
-        if (string.IsNullOrWhiteSpace(dto.Name))
-            throw new ValidationException("Algoritma adı boş bırakılamaz.");
-        var algorithm = await _uow.Algorithms.GetByIdAsync(dto.Id)
-            ?? throw new EntityNotFoundException(nameof(Algorithm), dto.Id);
-        if (!await _uow.AlgorithmCategories.ExistsAsync(c => c.Id == dto.CategoryId))
-            throw new ValidationException("Seçilen kategori bulunamadı.");
-        if (await _uow.Algorithms.ExistsAsync(a => a.Id != dto.Id && a.Type == dto.Type))
-            throw new ValidationException("Bu algoritma türü başka bir katalog kaydında kullanılıyor.");
-
-        algorithm.CategoryId = dto.CategoryId;
-        algorithm.Name = dto.Name.Trim();
-        algorithm.Description = dto.Description;
-        algorithm.Pseudocode = dto.Pseudocode;
-        algorithm.BestCase = dto.BestCase;
-        algorithm.AverageCase = dto.AverageCase;
-        algorithm.WorstCase = dto.WorstCase;
-        algorithm.SpaceComplexity = dto.SpaceComplexity;
-        algorithm.Type = dto.Type;
-        _uow.Algorithms.Update(algorithm);
-        await _uow.SaveChangesAsync();
-        return dto with { Name = algorithm.Name };
-    }
+    public async Task<IReadOnlyList<AlgorithmCategory>> GetAllCategoriesAsync() =>
+        await _uow.AlgorithmCategories.GetAllAsync();
 
     public async Task<AlgorithmCategory> AddCategoryAsync(string name, string description)
     {
-        if (string.IsNullOrWhiteSpace(name)) throw new ValidationException("Kategori adı boş bırakılamaz.");
-        if (await _uow.AlgorithmCategories.ExistsAsync(c => c.Name.ToUpper() == name.Trim().ToUpper()))
-            throw new ValidationException("Bu kategori zaten mevcut.");
+        if (string.IsNullOrWhiteSpace(name))
+            throw new ValidationException("Kategori adı boş olamaz.");
+
         var category = new AlgorithmCategory(name.Trim(), description.Trim());
         await _uow.AlgorithmCategories.AddAsync(category);
         await _uow.SaveChangesAsync();
@@ -129,33 +33,84 @@ public class AlgorithmService
 
     public async Task UpdateCategoryAsync(int id, string name, string description)
     {
-        if (string.IsNullOrWhiteSpace(name)) throw new ValidationException("Kategori adı boş bırakılamaz.");
-        var category = await _uow.AlgorithmCategories.GetByIdAsync(id)
-            ?? throw new EntityNotFoundException(nameof(AlgorithmCategory), id);
-        if (await _uow.AlgorithmCategories.ExistsAsync(c => c.Id != id && c.Name.ToUpper() == name.Trim().ToUpper()))
-            throw new ValidationException("Bu kategori zaten mevcut.");
-        category.Name = name.Trim();
-        category.Description = description.Trim();
-        _uow.AlgorithmCategories.Update(category);
+        if (string.IsNullOrWhiteSpace(name))
+            throw new ValidationException("Kategori adı boş olamaz.");
+
+        var cat = await _uow.AlgorithmCategories.GetByIdAsync(id)
+                  ?? throw new EntityNotFoundException(nameof(AlgorithmCategory), id);
+        cat.Name = name.Trim();
+        cat.Description = description.Trim();
+        _uow.AlgorithmCategories.Update(cat);
         await _uow.SaveChangesAsync();
     }
 
     public async Task DeleteCategoryAsync(int id)
     {
-        var category = await _uow.AlgorithmCategories.GetByIdAsync(id)
-            ?? throw new EntityNotFoundException(nameof(AlgorithmCategory), id);
+        var cat = await _uow.AlgorithmCategories.GetByIdAsync(id)
+                  ?? throw new EntityNotFoundException(nameof(AlgorithmCategory), id);
         if (await _uow.Algorithms.ExistsAsync(a => a.CategoryId == id))
-            throw new ValidationException("İçinde algoritma bulunan kategori silinemez.");
-        _uow.AlgorithmCategories.Remove(category);
+            throw new ValidationException("Bu kategoriye bağlı algoritmalar olduğu için silinemez.");
+        _uow.AlgorithmCategories.Remove(cat);
+        await _uow.SaveChangesAsync();
+    }
+
+    public async Task<IReadOnlyList<AlgorithmDto>> GetAllAlgorithmsAsync()
+    {
+        var categories = (await _uow.AlgorithmCategories.GetAllAsync()).ToDictionary(c => c.Id, c => c.Name);
+        var algos = await _uow.Algorithms.GetAllAsync();
+        return algos.Select(a => EntityMappers.ToDto(a, categories.GetValueOrDefault(a.CategoryId, "Genel"))).ToList();
+    }
+
+    public async Task<IReadOnlyList<AlgorithmDto>> SearchAlgorithmsAsync(string? query, int? categoryId = null)
+    {
+        var all = await GetAllAlgorithmsAsync();
+        return all.Where(a =>
+            (!categoryId.HasValue || a.CategoryId == categoryId.Value) &&
+            (string.IsNullOrWhiteSpace(query) ||
+             a.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+             a.Description.Contains(query, StringComparison.OrdinalIgnoreCase)))
+            .ToList();
+    }
+
+    public async Task<AlgorithmDto> AddAlgorithmAsync(int categoryId, string name, string description, string pseudocode,
+        string bestCase, string averageCase, string worstCase, string spaceComplexity, AlgorithmType type)
+    {
+        InputValidators.ValidateAlgorithmInput(name, bestCase, averageCase, worstCase, spaceComplexity);
+        var cat = await _uow.AlgorithmCategories.GetByIdAsync(categoryId)
+                  ?? throw new EntityNotFoundException(nameof(AlgorithmCategory), categoryId);
+
+        var entity = new Algorithm(categoryId, name.Trim(), description.Trim(), pseudocode, bestCase.Trim(),
+            averageCase.Trim(), worstCase.Trim(), spaceComplexity.Trim(), type);
+        await _uow.Algorithms.AddAsync(entity);
+        await _uow.SaveChangesAsync();
+        return EntityMappers.ToDto(entity, cat.Name);
+    }
+
+    public async Task UpdateAlgorithmAsync(int id, int categoryId, string name, string description, string pseudocode,
+        string bestCase, string averageCase, string worstCase, string spaceComplexity, AlgorithmType type)
+    {
+        InputValidators.ValidateAlgorithmInput(name, bestCase, averageCase, worstCase, spaceComplexity);
+        var entity = await _uow.Algorithms.GetByIdAsync(id)
+                     ?? throw new EntityNotFoundException(nameof(Algorithm), id);
+        entity.CategoryId = categoryId;
+        entity.Name = name.Trim();
+        entity.Description = description.Trim();
+        entity.Pseudocode = pseudocode;
+        entity.BestCase = bestCase.Trim();
+        entity.AverageCase = averageCase.Trim();
+        entity.WorstCase = worstCase.Trim();
+        entity.SpaceComplexity = spaceComplexity.Trim();
+        entity.Type = type;
+
+        _uow.Algorithms.Update(entity);
         await _uow.SaveChangesAsync();
     }
 
     public async Task DeleteAlgorithmAsync(int id)
     {
-        var algo = await _uow.Algorithms.GetByIdAsync(id);
-        if (algo == null) throw new EntityNotFoundException(nameof(Algorithm), id);
-
-        _uow.Algorithms.Remove(algo);
+        var entity = await _uow.Algorithms.GetByIdAsync(id)
+                     ?? throw new EntityNotFoundException(nameof(Algorithm), id);
+        _uow.Algorithms.Remove(entity);
         await _uow.SaveChangesAsync();
     }
 }

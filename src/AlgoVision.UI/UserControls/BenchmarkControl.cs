@@ -1,421 +1,167 @@
-using System.Drawing.Drawing2D;
+using AlgoVision.Application.UseCases;
 using AlgoVision.Core.DTOs;
 using AlgoVision.Core.Enums;
-using AlgoVision.Engine.Benchmark;
-using AlgoVision.Engine.Complexity;
-using AlgoVision.Algorithms.Abstractions;
-using AlgoVision.Reporting.Exporters;
+using AlgoVision.Reporting.Services;
+using DevExpress.XtraCharts;
+using DevExpress.XtraEditors;
+using DevExpress.XtraGrid;
+using DevExpress.XtraGrid.Views.Grid;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace AlgoVision.UI.UserControls;
 
-public class BenchmarkControl : UserControl
+public class BenchmarkControl : XtraUserControl
 {
-    private CheckedListBox _clbAlgorithms = null!;
-    private ComboBox _cboDistribution = null!;
-    private TextBox _txtSizes = null!;
-    private Button _btnRun = null!;
-    private DataGridView _gridResults = null!;
-    private BenchmarkChartPanel _chartPanel = null!;
-    private readonly BenchmarkService _benchmarkService = new();
-    private List<BenchmarkResultItemDto> _currentResults = new();
+    private readonly IServiceProvider _services;
+    private readonly CheckedListBoxControl _clbAlgos = new();
+    private readonly ComboBoxEdit _cboDist = new();
+    private readonly TextEdit _txtSizes = new();
+    private readonly ChartControl _chart = new();
+    private readonly GridControl _grid = new();
+    private readonly GridView _view = new();
+    private readonly LabelControl _lblSummary = new();
+    private List<BenchmarkResultItemDto> _lastResults = new();
 
-    public BenchmarkControl()
+    public BenchmarkControl(IServiceProvider services)
     {
+        _services = services;
         InitializeUI();
     }
 
     private void InitializeUI()
     {
         Dock = DockStyle.Fill;
-        BackColor = Color.FromArgb(30, 30, 46);
 
-        // Left Options Panel
-        var leftPanel = new Panel
+        var left = new PanelControl { Dock = DockStyle.Left, Width = 270, Padding = new Padding(10) };
+        _clbAlgos.Dock = DockStyle.Top;
+        _clbAlgos.Height = 190;
+        _clbAlgos.CheckOnClick = true;
+        foreach (var t in new[]
         {
-            Dock = DockStyle.Left,
-            Width = 260,
-            BackColor = Color.FromArgb(37, 37, 56),
-            Padding = new Padding(12)
-        };
-
-        var lblTitle = new Label
+            AlgorithmType.BubbleSort, AlgorithmType.SelectionSort, AlgorithmType.InsertionSort,
+            AlgorithmType.MergeSort, AlgorithmType.QuickSort, AlgorithmType.HeapSort,
+            AlgorithmType.LinearSearch, AlgorithmType.BinarySearch
+        })
         {
-            Text = "Algoritma Karşılaştırma",
-            ForeColor = Color.FromArgb(108, 92, 231),
-            Font = new Font("Segoe UI", 11f, FontStyle.Bold),
-            Dock = DockStyle.Top,
-            Height = 35
-        };
+            _clbAlgos.Items.Add(t, t is AlgorithmType.BubbleSort or AlgorithmType.MergeSort or AlgorithmType.QuickSort);
+        }
 
-        var lblSelect = new Label
+        _cboDist.Dock = DockStyle.Top;
+        _cboDist.Properties.TextEditStyle = DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor;
+        _cboDist.Properties.Items.AddRange(Enum.GetValues<DatasetDistribution>().Cast<object>().ToArray());
+        _cboDist.SelectedIndex = 0;
+
+        _txtSizes.Dock = DockStyle.Top;
+        _txtSizes.Text = "100, 500, 1000, 2000";
+
+        var btnRun = new SimpleButton { Text = "Benchmark Çalıştır", Dock = DockStyle.Top, Height = 36 };
+        btnRun.Click += async (_, _) => await RunBenchmarkAsync();
+
+        var btnExportCsv = new SimpleButton { Text = "CSV / Excel Aktar", Dock = DockStyle.Top, Height = 32 };
+        btnExportCsv.Click += (_, _) => ExportReport(isPdf: false);
+
+        var btnExportPdf = new SimpleButton { Text = "PDF Aktar (XtraReport)", Dock = DockStyle.Top, Height = 32 };
+        btnExportPdf.Click += (_, _) => ExportReport(isPdf: true);
+
+        left.Controls.AddRange(new Control[]
         {
-            Text = "Algoritmaları Seçin:",
-            ForeColor = Color.White,
-            Font = new Font("Segoe UI", 9f, FontStyle.Bold),
-            Dock = DockStyle.Top,
-            Height = 25
-        };
+            btnExportPdf, btnExportCsv, btnRun,
+            _txtSizes, new LabelControl { Text = "Boyutlar (virgüllü):", Dock = DockStyle.Top, Height = 22 },
+            _cboDist, new LabelControl { Text = "Veri Dağılımı:", Dock = DockStyle.Top, Height = 22 },
+            _clbAlgos, new LabelControl { Text = "Algoritmalar:", Dock = DockStyle.Top, Height = 22 }
+        });
 
-        _clbAlgorithms = new CheckedListBox
-        {
-            Dock = DockStyle.Top,
-            Height = 150,
-            BackColor = Color.FromArgb(24, 24, 37),
-            ForeColor = Color.White,
-            BorderStyle = BorderStyle.None,
-            Font = new Font("Segoe UI", 9.5f),
-            CheckOnClick = true
-        };
-        _clbAlgorithms.Items.Add(AlgorithmType.BubbleSort, true);
-        _clbAlgorithms.Items.Add(AlgorithmType.SelectionSort, true);
-        _clbAlgorithms.Items.Add(AlgorithmType.InsertionSort, true);
-        _clbAlgorithms.Items.Add(AlgorithmType.MergeSort, true);
-        _clbAlgorithms.Items.Add(AlgorithmType.QuickSort, true);
-        _clbAlgorithms.Items.Add(AlgorithmType.HeapSort, true);
+        _lblSummary.Dock = DockStyle.Top;
+        _lblSummary.Height = 28;
+        _lblSummary.Padding = new Padding(8, 6, 8, 4);
+        _lblSummary.Text = "Testi çalıştırarak algoritmaları aynı veri ve koşullarda karşılaştırın.";
 
-        var lblDist = new Label
-        {
-            Text = "Veri Dağılımı:",
-            ForeColor = Color.White,
-            Font = new Font("Segoe UI", 9f, FontStyle.Bold),
-            Dock = DockStyle.Top,
-            Height = 25
-        };
+        var split = new SplitContainerControl { Dock = DockStyle.Fill, Horizontal = false, SplitterPosition = 320 };
+        _chart.Dock = DockStyle.Fill;
+        _chart.Titles.Add(new ChartTitle { Text = "Deneysel Çalışma Süresi (ms) vs Veri Boyutu (N)" });
 
-        _cboDistribution = new ComboBox
-        {
-            Dock = DockStyle.Top,
-            DropDownStyle = ComboBoxStyle.DropDownList,
-            Font = new Font("Segoe UI", 9.5f)
-        };
-        _cboDistribution.Items.AddRange(new object[] { "Rastgele (Random)", "Sıralı (Sorted)", "Ters Sıralı (Reverse)", "Neredeyse Sıralı (Nearly Sorted)", "Az Tekil (Few Unique)" });
-        _cboDistribution.SelectedIndex = 0;
+        _grid.Dock = DockStyle.Fill;
+        _grid.MainView = _view;
+        _view.OptionsBehavior.Editable = false;
 
-        var lblSizes = new Label
-        {
-            Text = "Veri Boyutları (virgülle ayırın):",
-            ForeColor = Color.White,
-            Font = new Font("Segoe UI", 9f, FontStyle.Bold),
-            Dock = DockStyle.Top,
-            Height = 25
-        };
-
-        _txtSizes = new TextBox
-        {
-            Dock = DockStyle.Top,
-            Text = "100, 500, 1000, 2000",
-            Font = new Font("Segoe UI", 9.5f)
-        };
-
-        _btnRun = new Button
-        {
-            Text = "🚀 Testi Başlat",
-            Dock = DockStyle.Top,
-            Height = 42,
-            BackColor = Color.FromArgb(108, 92, 231),
-            ForeColor = Color.White,
-            FlatStyle = FlatStyle.Flat,
-            Font = new Font("Segoe UI", 10.5f, FontStyle.Bold),
-            Cursor = Cursors.Hand,
-            Margin = new Padding(0, 15, 0, 0)
-        };
-        _btnRun.FlatAppearance.BorderSize = 0;
-        _btnRun.Click += (s, e) => RunBenchmark();
-        var btnCsv = new Button { Text = "Sonuçları CSV'ye aktar", Dock = DockStyle.Top, Height = 34, BackColor = Color.FromArgb(46, 204, 113), ForeColor = Color.White, FlatStyle = FlatStyle.Flat };
-        var btnPdf = new Button { Text = "Raporu PDF olarak aktar", Dock = DockStyle.Top, Height = 34, BackColor = Color.FromArgb(231, 76, 60), ForeColor = Color.White, FlatStyle = FlatStyle.Flat };
-        btnCsv.Click += (_, _) => ExportBenchmark(false);
-        btnPdf.Click += (_, _) => ExportBenchmark(true);
-
-        leftPanel.Controls.Add(_btnRun);
-        leftPanel.Controls.Add(btnPdf);
-        leftPanel.Controls.Add(btnCsv);
-        leftPanel.Controls.Add(_txtSizes);
-        leftPanel.Controls.Add(lblSizes);
-        leftPanel.Controls.Add(_cboDistribution);
-        leftPanel.Controls.Add(lblDist);
-        leftPanel.Controls.Add(_clbAlgorithms);
-        leftPanel.Controls.Add(lblSelect);
-        leftPanel.Controls.Add(lblTitle);
-
-        // Right Split: Top Chart, Bottom Grid
-        var split = new SplitContainer
-        {
-            Dock = DockStyle.Fill,
-            Orientation = Orientation.Horizontal,
-            SplitterDistance = 380,
-            BackColor = Color.FromArgb(45, 45, 65)
-        };
-
-        _chartPanel = new BenchmarkChartPanel { Dock = DockStyle.Fill };
-
-        _gridResults = new DataGridView
-        {
-            Dock = DockStyle.Fill,
-            BackgroundColor = Color.FromArgb(24, 24, 37),
-            ForeColor = Color.White,
-            GridColor = Color.FromArgb(50, 50, 75),
-            BorderStyle = BorderStyle.None,
-            ReadOnly = true,
-            AllowUserToAddRows = false,
-            AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
-            RowHeadersVisible = false,
-            EnableHeadersVisualStyles = false
-        };
-        _gridResults.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(40, 40, 60);
-        _gridResults.ColumnHeadersDefaultCellStyle.ForeColor = Color.White;
-        _gridResults.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
-        _gridResults.DefaultCellStyle.BackColor = Color.FromArgb(30, 30, 46);
-        _gridResults.DefaultCellStyle.ForeColor = Color.White;
-
-        _gridResults.Columns.Add("Algorithm", "Algoritma");
-        _gridResults.Columns.Add("Size", "Veri Boyutu (N)");
-        _gridResults.Columns.Add("Time", "Süre (ms)");
-        _gridResults.Columns.Add("Comparisons", "Karşılaştırma");
-        _gridResults.Columns.Add("Swaps", "Yer Değiştirme");
-
-        split.Panel1.Controls.Add(_chartPanel);
-        split.Panel2.Controls.Add(_gridResults);
+        split.Panel1.Controls.Add(_chart);
+        split.Panel2.Controls.Add(_grid);
 
         Controls.Add(split);
-        Controls.Add(leftPanel);
+        Controls.Add(_lblSummary);
+        Controls.Add(left);
     }
 
-    private void RunBenchmark()
+    private async Task RunBenchmarkAsync()
     {
-        var selectedAlgos = _clbAlgorithms.CheckedItems.Cast<AlgorithmType>().ToList();
-        if (selectedAlgos.Count == 0)
+        var selected = _clbAlgos.CheckedItems.Cast<AlgorithmType>().ToList();
+        if (selected.Count == 0)
         {
-            MessageBox.Show("Lütfen en az bir algoritma seçin.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            XtraMessageBox.Show("En az bir algoritma seçin.", "Benchmark", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
 
         int[] sizes;
         try
         {
-            sizes = _txtSizes.Text.Split(new[] { ',', ' ' }, StringSplitOptions.RemoveEmptyEntries)
-                                 .Select(int.Parse)
-                                 .OrderBy(x => x)
-                                 .ToArray();
-            if (sizes.Length == 0 || sizes.Any(x => x < 1 || x > 10_000) || sizes.Distinct().Count() != sizes.Length) throw new Exception();
+            sizes = _txtSizes.Text.Split(',', StringSplitOptions.RemoveEmptyEntries)
+                .Select(s => Math.Clamp(int.Parse(s.Trim()), 10, 20000))
+                .Distinct()
+                .OrderBy(x => x)
+                .ToArray();
+            if (sizes.Length == 0) sizes = new[] { 100, 500, 1000 };
         }
         catch
         {
-            MessageBox.Show("1 ile 10.000 arasında, birbirinden farklı veri boyutları girin (örnek: 100, 500, 1000).", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            XtraMessageBox.Show("Boyutları virgülle ayrılmış tam sayılar olarak girin.", "Girdi Hatası", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
 
-        var dist = _cboDistribution.SelectedIndex switch
+        var dist = (DatasetDistribution)_cboDist.SelectedItem!;
+        var comparison = await Task.Run(() =>
         {
-            1 => DatasetDistribution.Sorted,
-            2 => DatasetDistribution.ReverseSorted,
-            3 => DatasetDistribution.NearlySorted,
-            4 => DatasetDistribution.FewUnique,
-            _ => DatasetDistribution.Random
-        };
-
-        _btnRun.Enabled = false;
-        _btnRun.Text = "⏳ Ölçülüyor...";
-
-        Task.Run(() =>
-        {
-            try
-            {
-                var results = _benchmarkService.RunBenchmark(selectedAlgos, sizes, dist);
-                _currentResults = results;
-
-                Invoke(new Action(() =>
-                {
-                    _gridResults.Rows.Clear();
-                    foreach (var r in results)
-                        _gridResults.Rows.Add(r.AlgorithmName, r.DataSize, $"{r.ElapsedMilliseconds:F4}", r.Comparisons, r.Swaps);
-
-                    _chartPanel.SetResults(results, sizes);
-                    _btnRun.Enabled = true;
-                    _btnRun.Text = "🚀 Testi Başlat";
-                }));
-            }
-            catch (Exception ex)
-            {
-                Invoke(new Action(() =>
-                {
-                    _btnRun.Enabled = true;
-                    _btnRun.Text = "🚀 Testi Başlat";
-                    MessageBox.Show($"Benchmark çalıştırılamadı: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                }));
-            }
+            using var scope = _services.CreateScope();
+            var useCase = scope.ServiceProvider.GetRequiredService<AlgorithmLabUseCase>();
+            return useCase.RunBenchmarkAndCompare(selected, sizes, dist, repetitions: 3);
         });
+
+        _lastResults = comparison.Items.ToList();
+        _lblSummary.Text = comparison.Summary;
+        _grid.DataSource = _lastResults;
+        _view.PopulateColumns();
+
+        _chart.Series.Clear();
+        foreach (var group in _lastResults.GroupBy(r => r.AlgorithmName))
+        {
+            var s = new Series(group.Key, ViewType.Line);
+            foreach (var pt in group.OrderBy(x => x.DataSize))
+            {
+                s.Points.Add(new SeriesPoint(pt.DataSize, pt.ElapsedMilliseconds));
+            }
+            _chart.Series.Add(s);
+        }
     }
 
-    private void ExportBenchmark(bool pdf)
+    private void ExportReport(bool isPdf)
     {
-        if (_currentResults.Count == 0)
+        if (_lastResults.Count == 0)
         {
-            MessageBox.Show("Önce bir benchmark çalıştırın.", "Sonuç bulunamadı", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            XtraMessageBox.Show("Önce benchmark çalıştırın.", "Raporlama", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
-        using var dialog = new SaveFileDialog
+
+        using var sfd = new SaveFileDialog
         {
-            Filter = pdf ? "PDF Raporu (*.pdf)|*.pdf" : "CSV Dosyası (*.csv)|*.csv",
-            FileName = $"AlgoVision_Benchmark_{DateTime.Now:yyyyMMdd_HHmmss}.{(pdf ? "pdf" : "csv")}"
+            Filter = isPdf ? "PDF Dosyası|*.pdf" : "CSV Dosyası|*.csv",
+            FileName = $"AlgoVision_Benchmark_{DateTime.Now:yyyyMMdd_HHmm}"
         };
-        if (dialog.ShowDialog(this) != DialogResult.OK) return;
-        try
-        {
-            var bytes = pdf
-                ? new PdfExporter().ExportBenchmarkReport("Algoritma Karşılaştırması", _currentResults)
-                : new ExcelExporter().ExportBenchmarkReport("Algoritma Karşılaştırması", _currentResults);
-            File.WriteAllBytes(dialog.FileName, bytes);
-            MessageBox.Show("Benchmark raporu dışa aktarıldı.", "Başarılı", MessageBoxButtons.OK, MessageBoxIcon.Information);
-        }
-        catch (Exception ex) { MessageBox.Show($"Rapor dışa aktarılamadı: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error); }
-    }
-}
+        if (sfd.ShowDialog() != DialogResult.OK) return;
 
-public class BenchmarkChartPanel : Control
-{
-    private List<BenchmarkResultItemDto> _results = new();
-    private int[] _sizes = Array.Empty<int>();
-
-    private static readonly Color[] _palette = new[]
-    {
-        Color.FromArgb(231, 76, 60),   // Red
-        Color.FromArgb(52, 152, 219),  // Blue
-        Color.FromArgb(46, 204, 113),  // Green
-        Color.FromArgb(241, 196, 15),  // Yellow
-        Color.FromArgb(155, 89, 182),  // Purple
-        Color.FromArgb(230, 126, 34)   // Orange
-    };
-
-    public BenchmarkChartPanel()
-    {
-        SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-        BackColor = Color.FromArgb(24, 24, 37);
-    }
-
-    public void SetResults(List<BenchmarkResultItemDto> results, int[] sizes)
-    {
-        _results = results;
-        _sizes = sizes;
-        Invalidate();
-    }
-
-    protected override void OnPaint(PaintEventArgs e)
-    {
-        base.OnPaint(e);
-        var g = e.Graphics;
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-
-        if (_results.Count == 0 || _sizes.Length == 0)
-        {
-            using var font = new Font("Segoe UI", 11f);
-            using var brush = new SolidBrush(Color.Gray);
-            var msg = "Benchmark sonuç grafiği burada görüntülenecektir.";
-            var sz = g.MeasureString(msg, font);
-            g.DrawString(msg, font, brush, (Width - sz.Width) / 2, (Height - sz.Height) / 2);
-            return;
-        }
-
-        int padLeft = 60;
-        int padBottom = 40;
-        int padTop = 30;
-        int padRight = 160;
-
-        int plotW = Width - padLeft - padRight;
-        int plotH = Height - padTop - padBottom;
-        if (plotW <= 50 || plotH <= 50) return;
-
-        double maxTime = _results.Max(r => r.ElapsedMilliseconds);
-        if (maxTime <= 0) maxTime = 1;
-
-        // Draw axes
-        using (var axisPen = new Pen(Color.FromArgb(80, 80, 110), 1.5f))
-        {
-            g.DrawLine(axisPen, padLeft, padTop, padLeft, padTop + plotH);
-            g.DrawLine(axisPen, padLeft, padTop + plotH, padLeft + plotW, padTop + plotH);
-        }
-
-        // Draw Title
-        using (var titleFont = new Font("Segoe UI", 9.5f, FontStyle.Bold))
-        using (var titleBrush = new SolidBrush(Color.White))
-        {
-            g.DrawString("Düz çizgi: ölçülen süre   |   Kesikli çizgi: teorik en kötü durum (ölçeklenmiş)", titleFont, titleBrush, padLeft, 8);
-        }
-
-        // Group by algorithm
-        var groups = _results.GroupBy(r => r.AlgorithmName).ToList();
-        int colorIdx = 0;
-
-        using var fontLabel = new Font("Segoe UI", 8.5f);
-
-        for (int i = 0; i < groups.Count; i++)
-        {
-            var group = groups[i];
-            var color = _palette[colorIdx % _palette.Length];
-            colorIdx++;
-
-            var points = new List<PointF>();
-            var sortedItems = group.OrderBy(x => x.DataSize).ToList();
-
-            for (int sIdx = 0; sIdx < sortedItems.Count; sIdx++)
-            {
-                var item = sortedItems[sIdx];
-                float x = padLeft + ((float)sIdx / Math.Max(1, _sizes.Length - 1)) * plotW;
-                float y = padTop + plotH - (float)((item.ElapsedMilliseconds / maxTime) * plotH);
-                points.Add(new PointF(x, y));
-            }
-
-            if (points.Count > 1)
-            {
-                using var linePen = new Pen(color, 2.5f);
-                g.DrawLines(linePen, points.ToArray());
-            }
-
-            var algorithm = AlgorithmFactory.GetAll().FirstOrDefault(a => a.Name == group.Key);
-            if (algorithm != null && sortedItems.Count > 0)
-            {
-                var curve = ComplexityAnalyzer.GenerateTheoreticalCurve(algorithm.WorstCaseComplexity, _sizes);
-                var maxCurveValue = curve.Count == 0 ? 0 : curve.Max(point => point.Value);
-                if (maxCurveValue > 0)
-                {
-                    var theoreticalPoints = curve.Select(point =>
-                    {
-                        var index = Array.IndexOf(_sizes, point.N);
-                        var x = padLeft + ((float)index / Math.Max(1, _sizes.Length - 1)) * plotW;
-                        var scale = sortedItems[^1].ElapsedMilliseconds / maxCurveValue;
-                        var y = padTop + plotH - (float)((point.Value * scale / maxTime) * plotH);
-                        return new PointF(x, y);
-                    }).ToArray();
-                    if (theoreticalPoints.Length > 1)
-                    {
-                        using var theoryPen = new Pen(color, 1.5f) { DashStyle = DashStyle.Dash };
-                        g.DrawLines(theoryPen, theoreticalPoints);
-                    }
-                }
-            }
-
-            // Draw point dots & legend
-            using var ptBrush = new SolidBrush(color);
-            foreach (var pt in points)
-            {
-                g.FillEllipse(ptBrush, pt.X - 4, pt.Y - 4, 8, 8);
-            }
-
-            // Legend item
-            int legendY = padTop + (i * 22);
-            using (var solidLegend = new Pen(color, 2f)) g.DrawLine(solidLegend, Width - padRight + 12, legendY + 5, Width - padRight + 28, legendY + 5);
-            using (var dashedLegend = new Pen(color, 1.5f) { DashStyle = DashStyle.Dash }) g.DrawLine(dashedLegend, Width - padRight + 12, legendY + 11, Width - padRight + 28, legendY + 11);
-            using var legBrush = new SolidBrush(Color.White);
-            g.DrawString(group.Key, fontLabel, legBrush, Width - padRight + 35, legendY);
-        }
-
-        // Draw X-axis labels
-        using var xBrush = new SolidBrush(Color.FromArgb(160, 160, 190));
-        for (int sIdx = 0; sIdx < _sizes.Length; sIdx++)
-        {
-            float x = padLeft + ((float)sIdx / Math.Max(1, _sizes.Length - 1)) * plotW;
-            string label = _sizes[sIdx].ToString();
-            var sz = g.MeasureString(label, fontLabel);
-            g.DrawString(label, fontLabel, xBrush, x - sz.Width / 2, padTop + plotH + 8);
-        }
+        var reporting = _services.GetRequiredService<ReportingService>();
+        var bytes = isPdf
+            ? reporting.ExportBenchmarkPdf("Karşılaştırmalı Performans", _lastResults)
+            : reporting.ExportBenchmarkCsv("Karşılaştırmalı Performans", _lastResults);
+        System.IO.File.WriteAllBytes(sfd.FileName, bytes);
+        XtraMessageBox.Show("Rapor dışa aktarıldı.", "Başarılı", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 }

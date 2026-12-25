@@ -1,88 +1,135 @@
 using AlgoVision.Algorithms.Abstractions;
 using AlgoVision.Core.DTOs;
 using AlgoVision.Core.Enums;
-using AlgoVision.Core.Interfaces;
 
 namespace AlgoVision.Engine.Benchmark;
 
+public class OperationCounter
+{
+    public long Comparisons { get; private set; }
+    public long Swaps { get; private set; }
+    public long Visits { get; private set; }
+
+    public void IncrementComparisons(long delta = 1) => Comparisons += delta;
+    public void IncrementSwaps(long delta = 1) => Swaps += delta;
+    public void IncrementVisits(long delta = 1) => Visits += delta;
+
+    public void Reset()
+    {
+        Comparisons = 0;
+        Swaps = 0;
+        Visits = 0;
+    }
+}
+
+public static class MemoryAnalyzer
+{
+    public static long EstimateAuxiliaryBytes(AlgorithmType type, int size)
+    {
+        return type switch
+        {
+            AlgorithmType.MergeSort => (long)size * sizeof(int),
+            AlgorithmType.QuickSort => (long)Math.Max(1, Math.Ceiling(Math.Log2(Math.Max(2, size)))) * 32,
+            AlgorithmType.FloydWarshall => (long)size * size * sizeof(double),
+            AlgorithmType.BinarySearchTree or AlgorithmType.BstInorderTraversal or AlgorithmType.BstPreorderTraversal or AlgorithmType.BstPostorderTraversal => size * 32L,
+            AlgorithmType.BreadthFirstSearch or AlgorithmType.DepthFirstSearch or AlgorithmType.Dijkstra or AlgorithmType.BellmanFord or AlgorithmType.Prim or AlgorithmType.Kruskal => size * 48L,
+            _ => 64L
+        };
+    }
+}
+
 public class BenchmarkService
 {
-    public static int[] GenerateDataset(int size, DatasetDistribution distribution)
+    private readonly Random _rng = new(42);
+
+    public int[] GenerateDataset(int size, DatasetDistribution distribution)
     {
-        if (size is < 1 or > 1_000_000) throw new ArgumentOutOfRangeException(nameof(size), "Veri boyutu 1 ile 1.000.000 arasında olmalıdır.");
-        var array = new int[size];
-        for (int i = 0; i < size; i++)
-        {
-            array[i] = Random.Shared.Next(1, size * 10);
-        }
+        if (size <= 0) return Array.Empty<int>();
+        var data = new int[size];
 
         switch (distribution)
         {
             case DatasetDistribution.Sorted:
-                Array.Sort(array);
+                for (int i = 0; i < size; i++) data[i] = i + 1;
                 break;
-
             case DatasetDistribution.ReverseSorted:
-                Array.Sort(array);
-                Array.Reverse(array);
+                for (int i = 0; i < size; i++) data[i] = size - i;
                 break;
-
             case DatasetDistribution.NearlySorted:
-                Array.Sort(array);
-                // Swap ~5% of elements to create nearly sorted data
-                int swaps = Math.Max(1, size / 20);
-                for (int s = 0; s < swaps; s++)
+                for (int i = 0; i < size; i++) data[i] = i + 1;
+                int swapCount = Math.Max(1, size / 12);
+                for (int k = 0; k < swapCount; k++)
                 {
-                    int i = Random.Shared.Next(0, size);
-                    int j = Random.Shared.Next(0, size);
-                    (array[i], array[j]) = (array[j], array[i]);
+                    int a = _rng.Next(size);
+                    int b = _rng.Next(size);
+                    (data[a], data[b]) = (data[b], data[a]);
                 }
                 break;
-
             case DatasetDistribution.FewUnique:
-                int uniqueCount = 5;
-                for (int i = 0; i < size; i++)
-                {
-                    array[i] = Random.Shared.Next(1, uniqueCount + 1);
-                }
+                int[] buckets = { 10, 25, 50, 75, 90 };
+                for (int i = 0; i < size; i++) data[i] = buckets[_rng.Next(buckets.Length)];
                 break;
-
-            case DatasetDistribution.Random:
             default:
+                for (int i = 0; i < size; i++) data[i] = _rng.Next(1, Math.Max(100, size * 2));
                 break;
         }
 
-        return array;
+        return data;
     }
 
+    /// <summary>
+    /// Runs pure algorithm execution isolated from UI drawing, animation delay, and DB calls.
+    /// </summary>
     public List<BenchmarkResultItemDto> RunBenchmark(
-        IEnumerable<AlgorithmType> algorithmTypes,
-        int[] dataSizes,
-        DatasetDistribution distribution = DatasetDistribution.Random)
+        IEnumerable<AlgorithmType> algorithms,
+        IEnumerable<int> sizes,
+        DatasetDistribution distribution,
+        int repetitions = 3)
     {
         var results = new List<BenchmarkResultItemDto>();
+        int runs = Math.Max(1, repetitions);
 
-        foreach (var size in dataSizes)
+        foreach (var size in sizes)
         {
-            // Use identical dataset for all algorithms to ensure fair comparison
-            var originalDataset = GenerateDataset(size, distribution);
-
-            foreach (var type in algorithmTypes)
+            var baseData = GenerateDataset(size, distribution);
+            foreach (var type in algorithms)
             {
-                var algorithm = AlgorithmFactory.Create(type);
-                var datasetCopy = (int[])originalDataset.Clone();
+                var algo = AlgorithmFactory.Create(type);
+                object CreateInput(int[] raw) => algo.Category switch
+                {
+                    AlgorithmCategoryType.Searching => new SearchInput(
+                        type == AlgorithmType.BinarySearch ? raw.OrderBy(x => x).ToArray() : raw,
+                        raw.Length > 0 ? raw[raw.Length / 2] : 0),
+                    _ => raw
+                };
 
-                // Warm up if necessary or directly benchmark
-                var metrics = algorithm.Benchmark(datasetCopy);
+                // Warm-up JIT outside measurement
+                _ = algo.Benchmark(CreateInput((int[])baseData.Clone()));
+
+                double totalMs = 0;
+                long comparisons = 0, swaps = 0, ops = 0, memory = 0;
+
+                for (int r = 0; r < runs; r++)
+                {
+                    var snap = algo.Benchmark(CreateInput((int[])baseData.Clone()));
+                    totalMs += snap.ElapsedMilliseconds;
+                    comparisons = snap.Comparisons;
+                    swaps = snap.Swaps;
+                    ops = snap.Operations;
+                    memory = snap.MemoryBytes > 0 ? snap.MemoryBytes : MemoryAnalyzer.EstimateAuxiliaryBytes(type, size);
+                }
 
                 results.Add(new BenchmarkResultItemDto(
-                    AlgorithmName: algorithm.Name,
-                    DataSize: size,
-                    ElapsedMilliseconds: Math.Round(metrics.ElapsedMilliseconds, 4),
-                    Comparisons: metrics.Comparisons,
-                    Swaps: metrics.Swaps,
-                    MemoryBytes: metrics.MemoryBytes
-                ));
+                    algo.Name,
+                    type,
+                    size,
+                    distribution,
+                    totalMs / runs,
+                    comparisons,
+                    swaps,
+                    ops,
+                    memory,
+                    algo.AverageCaseComplexity));
             }
         }
 

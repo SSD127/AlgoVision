@@ -1,6 +1,5 @@
 using AlgoVision.Algorithms.Graphs;
 using AlgoVision.Algorithms.Searching;
-
 using AlgoVision.Algorithms.Sorting;
 using AlgoVision.Algorithms.Trees;
 using AlgoVision.Core.Enums;
@@ -13,7 +12,6 @@ public static class AlgorithmFactory
 {
     private static readonly Dictionary<AlgorithmType, Func<IAlgorithm>> _registry = new()
     {
-        // Sorting
         [AlgorithmType.BubbleSort] = () => new BubbleSort(),
         [AlgorithmType.SelectionSort] = () => new SelectionSort(),
         [AlgorithmType.InsertionSort] = () => new InsertionSort(),
@@ -21,14 +19,14 @@ public static class AlgorithmFactory
         [AlgorithmType.QuickSort] = () => new QuickSort(),
         [AlgorithmType.HeapSort] = () => new HeapSort(),
 
-        // Searching
         [AlgorithmType.LinearSearch] = () => new LinearSearch(),
         [AlgorithmType.BinarySearch] = () => new BinarySearch(),
 
-        // Trees
         [AlgorithmType.BinarySearchTree] = () => new BinarySearchTreeAlgorithm(),
+        [AlgorithmType.BstInorderTraversal] = () => new BstInorderTraversalAlgorithm(),
+        [AlgorithmType.BstPreorderTraversal] = () => new BstPreorderTraversalAlgorithm(),
+        [AlgorithmType.BstPostorderTraversal] = () => new BstPostorderTraversalAlgorithm(),
 
-        // Graphs
         [AlgorithmType.BreadthFirstSearch] = () => new BreadthFirstSearchAlgorithm(),
         [AlgorithmType.DepthFirstSearch] = () => new DepthFirstSearchAlgorithm(),
         [AlgorithmType.Dijkstra] = () => new DijkstraAlgorithm(),
@@ -40,16 +38,12 @@ public static class AlgorithmFactory
 
     public static IAlgorithm Create(AlgorithmType type)
     {
-        if (_registry.TryGetValue(type, out var factory))
+        if (_registry.TryGetValue(type, out var creator))
         {
-            return factory();
+            return creator();
         }
-
-        throw new AlgoVisionException($"'{type}' türündeki algoritma henüz factory'ye kayıtlı değil.");
+        throw new AlgoVisionException($"'{type}' algoritması factory'de kayıtlı değil.");
     }
 
-    public static IEnumerable<IAlgorithm> GetAll()
-    {
-        return _registry.Values.Select(f => f());
-    }
+    public static IReadOnlyList<IAlgorithm> GetAll() => _registry.Values.Select(f => f()).ToList();
 }

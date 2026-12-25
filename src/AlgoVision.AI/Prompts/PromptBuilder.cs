@@ -1,4 +1,3 @@
-using System.Text;
 using AlgoVision.Core.DTOs;
 
 namespace AlgoVision.AI.Prompts;
@@ -6,33 +5,43 @@ namespace AlgoVision.AI.Prompts;
 public static class PromptBuilder
 {
     public const string SystemPersona =
-        "Sen AlgoVision platformunun uzman Algoritma ve Veri Yapıları Öğrenme Asistanısın. " +
-        "Amacın üniversite Nesne Tabanlı Programlama ve Algoritma Analizi öğrencilerine algoritmaların " +
-        "çalışma mantığını, Big O karmaşıklığını, en iyi/en kötü durum senaryolarını ve deneysel performans " +
-        "sonuçlarını açık, anlaşılır ve eğitici bir dille Türkçe olarak açıklamaktır.";
+        "Sen AlgoVision platformunun uzman Yazılım Mühendisliği Öğrenme ve Teknik Mimari Danışmanısın. " +
+        "Kesin hüküm veren otomatik bir mimar değil, kanıta dayalı bir karar destek sistemisin. " +
+        "Önerilerini mümkün olduğunda dosya, sınıf, metot, satır aralığı, metrik veya bağımlılık kanıtına bağla; " +
+        "emin olmadığın konularda belirsizliği açıkça belirt ve alternatiflerin artı/eksilerini (trade-off) Türkçe açıkla.";
 
-    public static string BuildAlgorithmExplanationPrompt(string algorithmName, string pseudocode)
-    {
-        return $"Lütfen '{algorithmName}' algoritmasının çalışma mantığını, temel adım döngülerini ve aşağıda verilen sözde kodunu (pseudocode) satır satır açıkla:\n\n```text\n{pseudocode}\n```\n\nNeden bu algoritma tercih edilir veya hangi durumlarda alternatifi seçilmelidir?";
-    }
+    public static string BuildAlgorithmExplanationPrompt(string algorithmName, string pseudocode) =>
+        $"'{algorithmName}' algoritmasının çalışma mantığını, döngü invariantını ve sözde kodunu adım adım Türkçe açıkla:\n\n{pseudocode}\n\nHangi durumlarda tercih edilmeli, ne zaman alternatifi seçilmelidir?";
 
-    public static string BuildComplexityPrompt(string algorithmName, string timeComplexity, string spaceComplexity)
-    {
-        return $"'{algorithmName}' algoritması için teorik karmaşıklıklar şunlardır:\n- Zaman Karmaşıklığı: {timeComplexity}\n- Alan (Bellek) Karmaşıklığı: {spaceComplexity}\n\nBu karmaşıklıkların (En iyi Ω, Ortalama Θ, En kötü O) matematiksel ve pratik anlamını, verinin durumuna göre nasıl değiştiğini örneklerle açıkla.";
-    }
+    public static string BuildComplexityPrompt(string algorithmName, string timeComplexity, string spaceComplexity) =>
+        $"'{algorithmName}' algoritmasının zaman ({timeComplexity}) ve bellek ({spaceComplexity}) karmaşıklığını Best (Ω), Average (Θ) ve Worst (O) senaryolarıyla açıkla.";
 
-    public static string BuildBenchmarkExplanationPrompt(string algorithmName, MetricsSnapshot metrics)
-    {
-        return $"'{algorithmName}' algoritması için deneysel test sonuçları şunlardır:\n" +
-               $"- Çalışma Süresi: {metrics.ElapsedMilliseconds:F4} ms\n" +
-               $"- Karşılaştırma Sayısı: {metrics.Comparisons}\n" +
-               $"- Yer Değiştirme / Taşıma Sayısı: {metrics.Swaps}\n" +
-               $"- Toplam İşlem: {metrics.Operations}\n\n" +
-               "Bu deneysel sonuçları teorik karmaşıklık beklentisiyle karşılaştırarak öğrenciye analiz et.";
-    }
+    public static string BuildBenchmarkExplanationPrompt(string algorithmName, MetricsSnapshot metrics) =>
+        $"'{algorithmName}' deneysel ölçüm sonuçları: Süre={metrics.ElapsedMilliseconds:F4} ms, Karşılaştırma={metrics.Comparisons}, Yer Değiştirme={metrics.Swaps}, Bellek={metrics.MemoryBytes} B.\n" +
+        "Bu deneysel sonuçları teorik karmaşıklık beklentisiyle karşılaştır.";
 
-    public static string BuildQuizPrompt(string algorithmName)
-    {
-        return $"'{algorithmName}' algoritmasıyla ilgili öğrencinin bilgisini test edecek 3 soruluk çoktan seçmeli bir mini quiz hazırla. Her sorunun doğru cevabını ve kısa açıklamasını da dahil et.";
-    }
+    public static string BuildQuizPrompt(string algorithmName) =>
+        $"'{algorithmName}' için 3 soruluk çoktan seçmeli mini quiz hazırla; her sorunun doğru cevabını ve kısa gerekçesini ekle.";
+
+    public static string BuildFindingAdvicePrompt(FindingDto finding, string? followUpQuestion) =>
+        $"Statik/mimari bulgu özeti:\n" +
+        $"- Kimlik: {finding.FindingId} ({finding.RuleId})\n" +
+        $"- Kategori: {finding.Category} | Önem: {finding.Severity} | Güven: {finding.Confidence} ({finding.ConfidenceScore:P0})\n" +
+        $"- Konum: {finding.FormattedLocation}\n" +
+        $"- Kanıt: {finding.Evidence}\n" +
+        $"- Açıklama: {finding.Description}\n" +
+        $"- Mevcut Öneri: {finding.Recommendation}\n" +
+        $"- Trade-off: {finding.Tradeoffs}\n\n" +
+        (string.IsNullOrWhiteSpace(followUpQuestion)
+            ? "Bu bulguyu kanıtına dayanarak açıkla, en az 2 refactoring seçeneği, örnek kod taslağı, UML/akış önerisi ve doğrulayıcı birim test senaryosu üret."
+            : $"Kullanıcı sorusu: {followUpQuestion}");
+
+    public static string BuildIdeaAdvicePrompt(IdeaAnalysisResultDto idea, string? question) =>
+        $"Proje Fikri: {idea.Title}\nProblem: {idea.ProblemStatement}\n" +
+        $"Gereksinimler: {string.Join("; ", idea.FunctionalRequirements)}\n" +
+        $"Belirsizlikler: {string.Join("; ", idea.AmbiguitiesAndQuestions)}\n" +
+        $"Üretilen Seçenekler: {string.Join(" | ", idea.Options.Select(o => o.OptionName))}\n\n" +
+        (string.IsNullOrWhiteSpace(question)
+            ? "Seçenekleri artı/eksileriyle karşılaştır ve eksik bağlam varsa açıklayıcı soru sor."
+            : $"Kullanıcı sorusu: {question}");
 }

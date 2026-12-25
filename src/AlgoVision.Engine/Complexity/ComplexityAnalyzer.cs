@@ -1,39 +1,23 @@
+using AlgoVision.Core.Enums;
+
 namespace AlgoVision.Engine.Complexity;
 
 public class ComplexityAnalyzer
 {
-    public static List<(int N, double Value)> GenerateTheoreticalCurve(string complexityNotation, int[] dataSizes)
+    public double ComputeTheoreticalOperations(AlgorithmType type, int n)
     {
-        var points = new List<(int N, double Value)>();
-        var norm = complexityNotation.Trim().ToUpperInvariant();
-
-        foreach (var n in dataSizes)
+        if (n <= 1) return 1;
+        return type switch
         {
-            double val = 0;
-            if (norm.Contains("LOG N") && norm.Contains("N LOG N"))
-            {
-                val = n * Math.Log2(Math.Max(1, n));
-            }
-            else if (norm.Contains("N²") || norm.Contains("N^2"))
-            {
-                val = (double)n * n;
-            }
-            else if (norm.Contains("LOG N"))
-            {
-                val = Math.Log2(Math.Max(1, n));
-            }
-            else if (norm.Contains("N"))
-            {
-                val = n;
-            }
-            else
-            {
-                val = 1;
-            }
-
-            points.Add((n, val));
-        }
-
-        return points;
+            AlgorithmType.BinarySearch => Math.Log2(n),
+            AlgorithmType.LinearSearch or AlgorithmType.BstInorderTraversal or AlgorithmType.BstPreorderTraversal or AlgorithmType.BstPostorderTraversal => n,
+            AlgorithmType.MergeSort or AlgorithmType.QuickSort or AlgorithmType.HeapSort => n * Math.Log2(n),
+            AlgorithmType.BubbleSort or AlgorithmType.SelectionSort or AlgorithmType.InsertionSort => (double)n * n,
+            AlgorithmType.FloydWarshall => (double)n * n * n,
+            _ => n * Math.Log2(n)
+        };
     }
+
+    public string FormatBigOComparisonNote(string algorithmName, string best, string avg, string worst, string space) =>
+        $"{algorithmName}: En İyi {best} | Ortalama {avg} | En Kötü {worst} | Bellek {space}";
 }

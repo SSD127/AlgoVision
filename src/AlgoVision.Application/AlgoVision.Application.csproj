@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>AlgoVision.Application</RootNamespace>
+    <AssemblyName>AlgoVision.Application</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AlgoVision.Core\AlgoVision.Core.csproj" />
+    <ProjectReference Include="..\AlgoVision.Algorithms\AlgoVision.Algorithms.csproj" />
+    <ProjectReference Include="..\AlgoVision.Engine\AlgoVision.Engine.csproj" />
+    <ProjectReference Include="..\AlgoVision.Business\AlgoVision.Business.csproj" />
+    <ProjectReference Include="..\AlgoVision.AI\AlgoVision.AI.csproj" />
+    <ProjectReference Include="..\AlgoVision.Analysis.Contracts\AlgoVision.Analysis.Contracts.csproj" />
+    <ProjectReference Include="..\AlgoVision.Reporting\AlgoVision.Reporting.csproj" />
+  </ItemGroup>
+
+</Project>

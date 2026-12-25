@@ -1,179 +1,148 @@
-using AlgoVision.UI.UserControls;
 using AlgoVision.Core.DTOs;
+using AlgoVision.UI.UserControls;
+using DevExpress.XtraBars.Navigation;
+using DevExpress.XtraEditors;
 
 namespace AlgoVision.UI.Forms;
 
-public partial class MainForm : Form
+public class MainForm : XtraForm
 {
-    private Panel _navPanel = null!;
-    private Panel _headerPanel = null!;
-    private Panel _contentPanel = null!;
-    private readonly List<Button> _navButtons = new();
-
-    private SimulationControl _simulationControl = null!;
-    private AlgorithmLibraryControl _libraryControl = null!;
-    private BenchmarkControl _benchmarkControl = null!;
-    private AIAssistantControl _aiAssistantControl = null!;
-    private ReportingControl _reportingControl = null!;
+    private readonly IServiceProvider _services;
     private UserDto _currentUser;
-    private Label _lblUser = null!;
 
-    public MainForm(UserDto currentUser)
+    private readonly AccordionControl _nav = new();
+    private readonly NavigationFrame _frame = new();
+    private readonly LabelControl _lblUser = new();
+    private readonly Dictionary<string, NavigationPage> _pages = new();
+
+    private DashboardControl _dashboard = null!;
+    private AlgorithmLibraryControl _library = null!;
+    private SimulationControl _simulation = null!;
+    private BenchmarkControl _benchmark = null!;
+    private IdeaToArchitectureControl _idea = null!;
+    private RepositoryIntelligenceControl _repo = null!;
+    private EngineeringAdvisorControl _advisor = null!;
+    private ReportingControl _reporting = null!;
+
+    public MainForm(IServiceProvider services, UserDto currentUser)
     {
+        _services = services;
         _currentUser = currentUser;
-        InitializeComponent();
-        InitializeModules();
-        SelectModule(_simulationControl, _navButtons[0]);
+        InitializeUI();
     }
 
-    private void InitializeComponent()
+    private void InitializeUI()
     {
-        Text = "AlgoVision - Interactive Algorithm Learning & Analysis Platform";
-        Size = new Size(1366, 820);
-        MinimumSize = new Size(1280, 700);
+        Text = "AlgoVision — AI-Powered Software Engineering Learning, Analysis and Design Platform";
+        Size = new Size(1400, 860);
+        MinimumSize = new Size(1240, 720);
         StartPosition = FormStartPosition.CenterScreen;
-        BackColor = Color.FromArgb(24, 24, 37);
 
-        // Header
-        _headerPanel = new Panel
+        var header = new PanelControl { Dock = DockStyle.Top, Height = 52, Padding = new Padding(14, 10, 14, 10) };
+        var lblBrand = new LabelControl
         {
-            Dock = DockStyle.Top,
-            Height = 65,
-            BackColor = Color.FromArgb(28, 28, 44),
-            Padding = new Padding(20, 10, 20, 10)
+            Text = "ALGOVISION",
+            Location = new Point(16, 12),
+            Appearance = { Font = new Font("Segoe UI", 15f, FontStyle.Bold), ForeColor = Color.FromArgb(139, 92, 246) }
+        };
+        var lblTag = new LabelControl
+        {
+            Text = "Algorithm Lab  •  Idea-to-Architecture  •  Repository Intelligence  •  Engineering Advisor",
+            Location = new Point(165, 18),
+            Appearance = { ForeColor = Color.Gray }
         };
 
-        var lblBrand = new Label
-        {
-            Text = "⚡ ALGOVISION",
-            ForeColor = Color.FromArgb(108, 92, 231),
-            Font = new Font("Segoe UI", 16f, FontStyle.Bold),
-            Location = new Point(15, 16),
-            AutoSize = true
-        };
-
-        var lblSubtitle = new Label
-        {
-            Text = "Interactive Algorithm Learning & Analysis Platform",
-            ForeColor = Color.FromArgb(140, 145, 175),
-            Font = new Font("Segoe UI", 9.5f),
-            Location = new Point(200, 22),
-            AutoSize = true
-        };
-
-        _lblUser = new Label
-        {
-            Text = $"👤 {_currentUser.DisplayName ?? _currentUser.Username}",
-            ForeColor = Color.FromArgb(46, 204, 113),
-            Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
-            Dock = DockStyle.Right,
-            TextAlign = ContentAlignment.MiddleRight,
-            AutoSize = true,
-            Padding = new Padding(0, 15, 15, 0)
-        };
-
+        _lblUser.Text = $"👤 {_currentUser.DisplayName ?? _currentUser.Username} (Profil)";
+        _lblUser.Dock = DockStyle.Right;
         _lblUser.Cursor = Cursors.Hand;
-        _lblUser.Click += (_, _) => EditProfile();
-        _headerPanel.Controls.Add(_lblUser);
-        _headerPanel.Controls.Add(lblSubtitle);
-        _headerPanel.Controls.Add(lblBrand);
+        _lblUser.Appearance.ForeColor = Color.FromArgb(52, 211, 153);
+        _lblUser.Appearance.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
+        _lblUser.Padding = new Padding(0, 6, 14, 0);
+        _lblUser.Click += (_, _) => OpenProfile();
 
-        // Left Navigation Sidebar
-        _navPanel = new Panel
+        header.Controls.AddRange(new Control[] { _lblUser, lblTag, lblBrand });
+
+        _nav.Dock = DockStyle.Left;
+        _nav.Width = 230;
+        _nav.ViewType = AccordionControlViewType.Standard;
+
+        _frame.Dock = DockStyle.Fill;
+
+        _advisor = new EngineeringAdvisorControl(_services, _currentUser);
+        _dashboard = new DashboardControl(_services, _currentUser, NavigateTo);
+        _library = new AlgorithmLibraryControl(_services);
+        _simulation = new SimulationControl(_services, _currentUser);
+        _benchmark = new BenchmarkControl(_services);
+        _idea = new IdeaToArchitectureControl(_services, _currentUser, idea =>
         {
-            Dock = DockStyle.Left,
-            Width = 230,
-            BackColor = Color.FromArgb(20, 20, 32),
-            Padding = new Padding(8, 15, 8, 15)
-        };
-
-        _navButtons.Add(CreateNavButton("📊  Simülasyon", 0));
-        _navButtons.Add(CreateNavButton("📚  Algoritma Kütüphanesi", 1));
-        _navButtons.Add(CreateNavButton("⚡  Benchmark & Analiz", 2));
-        _navButtons.Add(CreateNavButton("🤖  AI Asistanı", 3));
-        _navButtons.Add(CreateNavButton("📑  Raporlar & Geçmiş", 4));
-
-        foreach (var btn in _navButtons)
+            _advisor.LoadIdeaContext(idea);
+            NavigateTo("Advisor");
+        });
+        _repo = new RepositoryIntelligenceControl(_services, _currentUser, finding =>
         {
-            _navPanel.Controls.Add(btn);
+            _advisor.LoadFindingContext(finding);
+            NavigateTo("Advisor");
+        });
+        _reporting = new ReportingControl(_services, _currentUser);
+
+        RegisterPage("Dashboard", "Ana Panel", _dashboard);
+        RegisterPage("Library", "Algoritma Kütüphanesi", _library);
+        RegisterPage("Simulation", "Simülasyon Laboratuvarı", _simulation);
+        RegisterPage("Benchmark", "Performans & Karşılaştırma", _benchmark);
+        RegisterPage("Idea", "Idea-to-Architecture", _idea);
+        RegisterPage("Repository", "Repository Intelligence", _repo);
+        RegisterPage("Advisor", "Teknik Danışman & AI", _advisor);
+        RegisterPage("Reporting", "Raporlama & Geçmiş", _reporting);
+
+        var grpCore = new AccordionControlElement { Text = "Platform Modülleri", Style = ElementStyle.Group, Expanded = true };
+        AddNavItem(grpCore, "Dashboard", "🏠  Ana Panel");
+        AddNavItem(grpCore, "Library", "📚  Algoritma Kütüphanesi");
+        AddNavItem(grpCore, "Simulation", "▶  Simülasyon Lab");
+        AddNavItem(grpCore, "Benchmark", "⚡  Benchmark & Analiz");
+        AddNavItem(grpCore, "Idea", "💡  Idea-to-Architecture");
+        AddNavItem(grpCore, "Repository", "🔍  Repository Intelligence");
+        AddNavItem(grpCore, "Advisor", "🤖  Teknik Danışman");
+        AddNavItem(grpCore, "Reporting", "📑  Raporlama & Geçmiş");
+        _nav.Elements.Add(grpCore);
+
+        Controls.Add(_frame);
+        Controls.Add(_nav);
+        Controls.Add(header);
+
+        NavigateTo("Dashboard");
+    }
+
+    private void RegisterPage(string key, string caption, Control content)
+    {
+        content.Dock = DockStyle.Fill;
+        var page = new NavigationPage { Caption = caption };
+        page.Controls.Add(content);
+        _frame.Pages.Add(page);
+        _pages[key] = page;
+    }
+
+    private void AddNavItem(AccordionControlElement group, string key, string label)
+    {
+        var item = new AccordionControlElement { Text = label, Style = ElementStyle.Item };
+        item.Click += (_, _) => NavigateTo(key);
+        group.Elements.Add(item);
+    }
+
+    private void NavigateTo(string key)
+    {
+        if (_pages.TryGetValue(key, out var page))
+        {
+            _frame.SelectedPage = page;
         }
-
-        // Main Content Panel
-        _contentPanel = new Panel
-        {
-            Dock = DockStyle.Fill,
-            BackColor = Color.FromArgb(24, 24, 37)
-        };
-
-        Controls.Add(_contentPanel);
-        Controls.Add(_navPanel);
-        Controls.Add(_headerPanel);
     }
 
-    private Button CreateNavButton(string text, int index)
+    private void OpenProfile()
     {
-        var btn = new Button
+        using var dlg = new ProfileForm(_services, _currentUser);
+        if (dlg.ShowDialog(this) == DialogResult.OK && dlg.UpdatedUser != null)
         {
-            Text = text,
-            Dock = DockStyle.Top,
-            Height = 48,
-            BackColor = Color.FromArgb(20, 20, 32),
-            ForeColor = Color.FromArgb(180, 185, 210),
-            FlatStyle = FlatStyle.Flat,
-            Font = new Font("Segoe UI", 10f, FontStyle.Bold),
-            TextAlign = ContentAlignment.MiddleLeft,
-            Padding = new Padding(12, 0, 0, 0),
-            Cursor = Cursors.Hand
-        };
-        btn.FlatAppearance.BorderSize = 0;
-        btn.Click += (s, e) => HandleNavClick(index, btn);
-        return btn;
-    }
-
-    private void InitializeModules()
-    {
-        _simulationControl = new SimulationControl(_currentUser) { Dock = DockStyle.Fill };
-        _libraryControl = new AlgorithmLibraryControl { Dock = DockStyle.Fill };
-        _benchmarkControl = new BenchmarkControl { Dock = DockStyle.Fill };
-        _aiAssistantControl = new AIAssistantControl(_currentUser) { Dock = DockStyle.Fill };
-        _reportingControl = new ReportingControl(_currentUser) { Dock = DockStyle.Fill };
-    }
-
-    private void HandleNavClick(int index, Button clickedBtn)
-    {
-        UserControl targetControl = index switch
-        {
-            0 => _simulationControl,
-            1 => _libraryControl,
-            2 => _benchmarkControl,
-            3 => _aiAssistantControl,
-            4 => _reportingControl,
-            _ => _simulationControl
-        };
-
-        SelectModule(targetControl, clickedBtn);
-    }
-
-    private void SelectModule(UserControl control, Button activeBtn)
-    {
-        foreach (var btn in _navButtons)
-        {
-            btn.BackColor = Color.FromArgb(20, 20, 32);
-            btn.ForeColor = Color.FromArgb(180, 185, 210);
+            _currentUser = dlg.UpdatedUser;
+            _lblUser.Text = $"👤 {_currentUser.DisplayName ?? _currentUser.Username} (Profil)";
         }
-
-        activeBtn.BackColor = Color.FromArgb(108, 92, 231);
-        activeBtn.ForeColor = Color.White;
-
-        _contentPanel.Controls.Clear();
-        _contentPanel.Controls.Add(control);
-    }
-
-    private void EditProfile()
-    {
-        using var dialog = new ProfileForm(_currentUser);
-        if (dialog.ShowDialog(this) != DialogResult.OK || dialog.UpdatedUser == null) return;
-        _currentUser = dialog.UpdatedUser;
-        _lblUser.Text = $"👤 {_currentUser.DisplayName ?? _currentUser.Username}";
     }
 }

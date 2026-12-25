@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net8.0-windows</TargetFramework>
+    <TargetFramework>net9.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -11,8 +11,12 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- appsettings.Local.json gitignore'da — API key burada saklanır, repoya gitmez -->
-    <None Update="appsettings.Local.json">
+    <PackageReference Include="DevExpress.Win.Design" Version="26.1.7" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="8.0.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="appsettings.Local.json" Condition="Exists('appsettings.Local.json')">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>
@@ -23,6 +27,8 @@
     <ProjectReference Include="..\AlgoVision.Engine\AlgoVision.Engine.csproj" />
     <ProjectReference Include="..\AlgoVision.Business\AlgoVision.Business.csproj" />
     <ProjectReference Include="..\AlgoVision.DataAccess\AlgoVision.DataAccess.csproj" />
+    <ProjectReference Include="..\AlgoVision.Application\AlgoVision.Application.csproj" />
+    <ProjectReference Include="..\AlgoVision.Analysis.Contracts\AlgoVision.Analysis.Contracts.csproj" />
     <ProjectReference Include="..\AlgoVision.AI\AlgoVision.AI.csproj" />
     <ProjectReference Include="..\AlgoVision.Reporting\AlgoVision.Reporting.csproj" />
   </ItemGroup>

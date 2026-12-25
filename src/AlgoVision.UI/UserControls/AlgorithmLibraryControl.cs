@@ -1,254 +1,174 @@
 using AlgoVision.Business.Services;
 using AlgoVision.Core.DTOs;
-using AlgoVision.DataAccess.Context;
-using AlgoVision.DataAccess.Repositories;
+using AlgoVision.Core.Entities;
 using AlgoVision.UI.Forms;
+using DevExpress.XtraBars.Navigation;
+using DevExpress.XtraEditors;
+using DevExpress.XtraGrid;
+using DevExpress.XtraGrid.Views.Grid;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace AlgoVision.UI.UserControls;
 
-public class AlgorithmLibraryControl : UserControl
+public class AlgorithmLibraryControl : XtraUserControl
 {
-    private DataGridView _grid = null!;
-    private TextBox _txtSearch = null!;
-    private ComboBox _cboCategory = null!;
-    private RichTextBox _rtbDetails = null!;
-    private List<AlgorithmDto> _allAlgorithms = new();
+    private readonly IServiceProvider _services;
+    private readonly SearchControl _search = new();
+    private readonly AccordionControl _accordion = new();
+    private readonly GridControl _grid = new();
+    private readonly GridView _view = new();
+    private readonly MemoEdit _memoDetails = new();
+    private List<AlgorithmDto> _all = new();
+    private int? _selectedCategoryId;
 
-    public AlgorithmLibraryControl()
+    public AlgorithmLibraryControl(IServiceProvider services)
     {
+        _services = services;
         InitializeUI();
-        LoadDataAsync();
+        Load += async (_, _) => await LoadDataAsync();
     }
 
     private void InitializeUI()
     {
         Dock = DockStyle.Fill;
-        BackColor = Color.FromArgb(30, 30, 46);
 
-        // Top Search & Filter Bar
-        var topBar = new Panel
+        var topBar = new PanelControl { Dock = DockStyle.Top, Height = 54, Padding = new Padding(10) };
+        _search.SetBounds(12, 12, 260, 26);
+        _search.Properties.NullValuePrompt = "Algoritma ara...";
+        _search.TextChanged += (_, _) => ApplyFilter();
+
+        var btnRefresh = new SimpleButton { Text = "Yenile", Location = new Point(284, 11), Size = new Size(85, 28) };
+        var btnAdd = new SimpleButton { Text = "+ Ekle", Location = new Point(378, 11), Size = new Size(85, 28) };
+        var btnEdit = new SimpleButton { Text = "Düzenle", Location = new Point(472, 11), Size = new Size(85, 28) };
+        var btnDelete = new SimpleButton { Text = "Sil", Location = new Point(566, 11), Size = new Size(75, 28) };
+        var btnCats = new SimpleButton { Text = "Kategoriler", Location = new Point(650, 11), Size = new Size(105, 28) };
+
+        btnRefresh.Click += async (_, _) => await LoadDataAsync();
+        btnAdd.Click += async (_, _) => await OpenEditorAsync(null);
+        btnEdit.Click += async (_, _) => await OpenEditorAsync(GetSelected());
+        btnDelete.Click += async (_, _) => await DeleteSelectedAsync();
+        btnCats.Click += async (_, _) =>
         {
-            Dock = DockStyle.Top,
-            Height = 60,
-            BackColor = Color.FromArgb(37, 37, 56),
-            Padding = new Padding(12)
+            using var dlg = new CategoryManagementForm(_services);
+            dlg.ShowDialog(this);
+            await LoadDataAsync();
         };
 
-        var lblSearch = new Label { Text = "Ara:", ForeColor = Color.White, Location = new Point(12, 18), AutoSize = true, Font = new Font("Segoe UI", 9f, FontStyle.Bold) };
-        _txtSearch = new TextBox
-        {
-            Location = new Point(50, 15),
-            Width = 240,
-            Font = new Font("Segoe UI", 9.5f)
-        };
-        _txtSearch.TextChanged += (s, e) => FilterData();
+        topBar.Controls.AddRange(new Control[] { _search, btnRefresh, btnAdd, btnEdit, btnDelete, btnCats });
 
-        var lblCat = new Label { Text = "Kategori:", ForeColor = Color.White, Location = new Point(310, 18), AutoSize = true, Font = new Font("Segoe UI", 9f, FontStyle.Bold) };
-        _cboCategory = new ComboBox
-        {
-            Location = new Point(375, 15),
-            Width = 180,
-            DropDownStyle = ComboBoxStyle.DropDownList,
-            Font = new Font("Segoe UI", 9.5f)
-        };
-        _cboCategory.Items.Add("Tüm Kategoriler");
-        _cboCategory.SelectedIndex = 0;
-        _cboCategory.SelectedIndexChanged += (s, e) => FilterData();
+        _accordion.Dock = DockStyle.Left;
+        _accordion.Width = 200;
+        _accordion.ViewType = AccordionControlViewType.HamburgerMenu;
 
-        var btnRefresh = new Button
-        {
-            Text = "🔄 Yenile",
-            Location = new Point(575, 14),
-            Size = new Size(90, 29),
-            BackColor = Color.FromArgb(52, 152, 219),
-            ForeColor = Color.White,
-            FlatStyle = FlatStyle.Flat,
-            Font = new Font("Segoe UI", 9f, FontStyle.Bold),
-            Cursor = Cursors.Hand
-        };
-        btnRefresh.FlatAppearance.BorderSize = 0;
-        btnRefresh.Click += async (s, e) => await LoadDataAsync();
+        _grid.Dock = DockStyle.Fill;
+        _grid.MainView = _view;
+        _view.OptionsBehavior.Editable = false;
+        _view.FocusedRowChanged += (_, _) => ShowSelectedDetails();
 
-        var btnAdd = new Button { Text = "＋ Ekle", Location = new Point(680, 14), Size = new Size(85, 29), BackColor = Color.FromArgb(46, 204, 113), ForeColor = Color.White, FlatStyle = FlatStyle.Flat };
-        var btnEdit = new Button { Text = "Düzenle", Location = new Point(770, 14), Size = new Size(85, 29), BackColor = Color.FromArgb(52, 152, 219), ForeColor = Color.White, FlatStyle = FlatStyle.Flat };
-        var btnDelete = new Button { Text = "Sil", Location = new Point(860, 14), Size = new Size(70, 29), BackColor = Color.FromArgb(192, 57, 43), ForeColor = Color.White, FlatStyle = FlatStyle.Flat };
-        var btnCategories = new Button { Text = "Kategoriler", Location = new Point(935, 14), Size = new Size(95, 29), BackColor = Color.FromArgb(70, 80, 100), ForeColor = Color.White, FlatStyle = FlatStyle.Flat };
-        btnAdd.Click += async (_, _) => await EditAlgorithmAsync(null);
-        btnEdit.Click += async (_, _) => await EditAlgorithmAsync(GetSelectedAlgorithm());
-        btnDelete.Click += async (_, _) => await DeleteSelectedAlgorithmAsync();
-        btnCategories.Click += (_, _) => { using var dialog = new CategoryManagementForm(); dialog.ShowDialog(this); _ = LoadDataAsync(); };
+        var rightDetail = new PanelControl { Dock = DockStyle.Right, Width = 360, Padding = new Padding(8) };
+        var lblDetail = new LabelControl { Text = "Algoritma Açıklaması & Sözde Kod", Dock = DockStyle.Top, Height = 26 };
+        _memoDetails.Dock = DockStyle.Fill;
+        _memoDetails.Properties.ReadOnly = true;
+        _memoDetails.Font = new Font("Consolas", 9.5f);
+        rightDetail.Controls.Add(_memoDetails);
+        rightDetail.Controls.Add(lblDetail);
 
-        topBar.Controls.AddRange(new Control[] { lblSearch, _txtSearch, lblCat, _cboCategory, btnRefresh, btnAdd, btnEdit, btnDelete, btnCategories });
-
-        // Split container: Left Grid, Right Detail/Pseudocode
-        var split = new SplitContainer
-        {
-            Dock = DockStyle.Fill,
-            Orientation = Orientation.Vertical,
-            SplitterDistance = 650,
-            BackColor = Color.FromArgb(45, 45, 65)
-        };
-
-        _grid = new DataGridView
-        {
-            Dock = DockStyle.Fill,
-            BackgroundColor = Color.FromArgb(24, 24, 37),
-            ForeColor = Color.White,
-            GridColor = Color.FromArgb(50, 50, 75),
-            BorderStyle = BorderStyle.None,
-            ReadOnly = true,
-            AllowUserToAddRows = false,
-            SelectionMode = DataGridViewSelectionMode.FullRowSelect,
-            MultiSelect = false,
-            AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
-            RowHeadersVisible = false,
-            EnableHeadersVisualStyles = false
-        };
-        _grid.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(40, 40, 60);
-        _grid.ColumnHeadersDefaultCellStyle.ForeColor = Color.White;
-        _grid.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
-        _grid.DefaultCellStyle.BackColor = Color.FromArgb(30, 30, 46);
-        _grid.DefaultCellStyle.ForeColor = Color.White;
-        _grid.DefaultCellStyle.SelectionBackColor = Color.FromArgb(108, 92, 231);
-        _grid.DefaultCellStyle.SelectionForeColor = Color.White;
-
-        _grid.Columns.Add("Name", "Algoritma Adı");
-        _grid.Columns.Add("Category", "Kategori");
-        _grid.Columns.Add("BestCase", "En İyi (Ω)");
-        _grid.Columns.Add("AverageCase", "Ortalama (Θ)");
-        _grid.Columns.Add("WorstCase", "En Kötü (O)");
-        _grid.Columns.Add("SpaceComplexity", "Bellek");
-
-        _grid.SelectionChanged += (s, e) => ShowSelectedDetails();
-
-        _rtbDetails = new RichTextBox
-        {
-            Dock = DockStyle.Fill,
-            BackColor = Color.FromArgb(20, 20, 32),
-            ForeColor = Color.FromArgb(230, 230, 245),
-            Font = new Font("Segoe UI", 9.5f),
-            ReadOnly = true,
-            BorderStyle = BorderStyle.None
-        };
-
-        split.Panel1.Controls.Add(_grid);
-        split.Panel2.Controls.Add(_rtbDetails);
-
-        Controls.Add(split);
+        Controls.Add(_grid);
+        Controls.Add(rightDetail);
+        Controls.Add(_accordion);
         Controls.Add(topBar);
     }
 
     public async Task LoadDataAsync()
     {
-        try
-        {
-            using var context = new AlgoVisionDbContext();
-            var uow = new UnitOfWork(context);
-            var service = new AlgorithmService(uow);
+        using var scope = _services.CreateScope();
+        var svc = scope.ServiceProvider.GetRequiredService<AlgorithmService>();
+        var categories = await svc.GetAllCategoriesAsync();
+        _all = (await svc.GetAllAlgorithmsAsync()).ToList();
 
-            var list = await service.GetAllAlgorithmsAsync();
-            _allAlgorithms = list.ToList();
-
-            var categories = await service.GetCategoriesAsync();
-            _cboCategory.Items.Clear();
-            _cboCategory.Items.Add("Tüm Kategoriler");
-            foreach (var cat in categories)
-            {
-                _cboCategory.Items.Add(cat.Name);
-            }
-            _cboCategory.SelectedIndex = 0;
-
-            FilterData();
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show($"Kütüphane yüklenemedi: {ex.Message}", "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
-        }
+        BuildAccordion(categories);
+        ApplyFilter();
     }
 
-    private void FilterData()
+    private void BuildAccordion(IReadOnlyList<AlgorithmCategory> categories)
     {
-        _grid.Rows.Clear();
-        var query = _txtSearch.Text.Trim().ToLower();
-        var selectedCat = _cboCategory.SelectedItem?.ToString();
+        _accordion.Elements.Clear();
+        var root = new AccordionControlElement { Text = "Kategoriler", Style = ElementStyle.Group, Expanded = true };
+        var allItem = new AccordionControlElement { Text = "Tüm Kategoriler", Style = ElementStyle.Item };
+        allItem.Click += (_, _) => { _selectedCategoryId = null; ApplyFilter(); };
+        root.Elements.Add(allItem);
 
-        var filtered = _allAlgorithms.Where(a =>
-            (string.IsNullOrWhiteSpace(query) || a.Name.ToLower().Contains(query) || a.Description.ToLower().Contains(query)) &&
-            (selectedCat == "Tüm Kategoriler" || string.IsNullOrEmpty(selectedCat) || a.CategoryName == selectedCat)
-        );
-
-        foreach (var a in filtered)
+        foreach (var cat in categories)
         {
-            _grid.Rows.Add(a.Name, a.CategoryName, a.BestCase, a.AverageCase, a.WorstCase, a.SpaceComplexity);
+            var el = new AccordionControlElement { Text = cat.Name, Style = ElementStyle.Item };
+            int catId = cat.Id;
+            el.Click += (_, _) => { _selectedCategoryId = catId; ApplyFilter(); };
+            root.Elements.Add(el);
         }
-
-        if (_grid.Rows.Count > 0)
-        {
-            _grid.Rows[0].Selected = true;
-            ShowSelectedDetails();
-        }
+        _accordion.Elements.Add(root);
     }
+
+    private void ApplyFilter()
+    {
+        var q = _search.Text.Trim();
+        var filtered = _all.Where(a =>
+            (!_selectedCategoryId.HasValue || a.CategoryId == _selectedCategoryId.Value) &&
+            (string.IsNullOrWhiteSpace(q) ||
+             a.Name.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+             a.Description.Contains(q, StringComparison.OrdinalIgnoreCase)))
+            .ToList();
+
+        _grid.DataSource = filtered;
+        _view.PopulateColumns();
+        if (_view.Columns["Pseudocode"] != null) _view.Columns["Pseudocode"].Visible = false;
+        if (_view.Columns["CategoryId"] != null) _view.Columns["CategoryId"].Visible = false;
+        ShowSelectedDetails();
+    }
+
+    private AlgorithmDto? GetSelected() => _view.GetFocusedRow() as AlgorithmDto;
 
     private void ShowSelectedDetails()
     {
-        if (_grid.SelectedRows.Count == 0) return;
-        var selectedName = _grid.SelectedRows[0].Cells["Name"].Value?.ToString();
-        var algo = _allAlgorithms.FirstOrDefault(a => a.Name == selectedName);
-        if (algo == null) return;
-
-        _rtbDetails.Text =
-            $"═══ {algo.Name.ToUpperInvariant()} ═══\n\n" +
-            $"📁 Kategori: {algo.CategoryName}\n\n" +
-            $"📖 Açıklama:\n{algo.Description}\n\n" +
-            $"⏱ Zaman Karmaşıklığı:\n" +
-            $"  • En İyi Durum (Best Case - Ω): {algo.BestCase}\n" +
-            $"  • Ortalama Durum (Average Case - Θ): {algo.AverageCase}\n" +
-            $"  • En Kötü Durum (Worst Case - O): {algo.WorstCase}\n\n" +
-            $"💾 Alan Karmaşıklığı (Space Complexity): {algo.SpaceComplexity}\n\n" +
-            $"📝 Sözde Kod (Pseudocode):\n" +
-            $"{algo.Pseudocode}\n";
-    }
-
-    private AlgorithmDto? GetSelectedAlgorithm()
-    {
-        if (_grid.SelectedRows.Count == 0) return null;
-        var selectedName = _grid.SelectedRows[0].Cells["Name"].Value?.ToString();
-        return _allAlgorithms.FirstOrDefault(a => a.Name == selectedName);
-    }
-
-    private async Task EditAlgorithmAsync(AlgorithmDto? algorithm)
-    {
-        try
+        var dto = GetSelected();
+        if (dto == null)
         {
-            using var context = new AlgoVisionDbContext();
-            var uow = new UnitOfWork(context);
-            var categories = await uow.AlgorithmCategories.GetAllAsync();
-            if (categories.Count == 0)
-            {
-                MessageBox.Show("Önce en az bir kategori oluşturulmalıdır.", "Eksik kategori", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
-            using var dialog = new AlgorithmEditForm(categories, algorithm);
-            if (dialog.ShowDialog(this) != DialogResult.OK || dialog.Result == null) return;
-            var service = new AlgorithmService(uow);
-            if (algorithm == null) await service.AddAlgorithmAsync(dialog.Result);
-            else await service.UpdateAlgorithmAsync(dialog.Result);
+            _memoDetails.Text = "Detayları görmek için tablodan bir algoritma seçin.";
+            return;
+        }
+
+        _memoDetails.Text =
+            $"{dto.Name} ({dto.CategoryName})\r\n" +
+            $"Best: {dto.BestCase} | Avg: {dto.AverageCase} | Worst: {dto.WorstCase} | Space: {dto.SpaceComplexity}\r\n\r\n" +
+            $"{dto.Description}\r\n\r\n" +
+            $"--- Pseudocode ---\r\n{dto.Pseudocode}";
+    }
+
+    private async Task OpenEditorAsync(AlgorithmDto? dto)
+    {
+        using var form = new AlgorithmEditForm(_services, dto);
+        if (form.ShowDialog(this) == DialogResult.OK)
+        {
             await LoadDataAsync();
         }
-        catch (Exception ex) { MessageBox.Show(ex.Message, "Kayıt başarısız", MessageBoxButtons.OK, MessageBoxIcon.Error); }
     }
 
-    private async Task DeleteSelectedAlgorithmAsync()
+    private async Task DeleteSelectedAsync()
     {
-        var algorithm = GetSelectedAlgorithm();
-        if (algorithm == null) return;
-        if (MessageBox.Show($"'{algorithm.Name}' algoritması silinsin mi?", "Onay", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+        var dto = GetSelected();
+        if (dto == null) return;
+        if (XtraMessageBox.Show($"'{dto.Name}' algoritmasını silmek istiyor musunuz?", "Onay", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+            return;
+
         try
         {
-            using var context = new AlgoVisionDbContext();
-            await new AlgorithmService(new UnitOfWork(context)).DeleteAlgorithmAsync(algorithm.Id);
+            using var scope = _services.CreateScope();
+            var svc = scope.ServiceProvider.GetRequiredService<AlgorithmService>();
+            await svc.DeleteAlgorithmAsync(dto.Id);
             await LoadDataAsync();
         }
-        catch (Exception ex) { MessageBox.Show(ex.Message, "Silme başarısız", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+        catch (Exception ex)
+        {
+            XtraMessageBox.Show(ex.Message, "Silme Hatası", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
     }
 }

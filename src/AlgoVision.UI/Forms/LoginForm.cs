@@ -1,59 +1,75 @@
 using AlgoVision.Business.Services;
 using AlgoVision.Core.DTOs;
-using AlgoVision.DataAccess.Context;
-using AlgoVision.DataAccess.Repositories;
+using DevExpress.XtraEditors;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace AlgoVision.UI.Forms;
 
-internal sealed class LoginForm : Form
+internal sealed class LoginForm : XtraForm
 {
-    private readonly TextBox _username = new();
-    private readonly TextBox _email = new();
-    private readonly TextBox _displayName = new();
-    private readonly TextBox _password = new();
-    private readonly Label _emailLabel = new();
-    private readonly Label _displayNameLabel = new();
-    private readonly Button _submit = new();
-    private readonly Button _switchMode = new();
+    private readonly IServiceProvider _services;
+    private readonly TextEdit _username = new();
+    private readonly TextEdit _email = new();
+    private readonly TextEdit _displayName = new();
+    private readonly TextEdit _password = new();
+    private readonly LabelControl _emailLabel = new();
+    private readonly LabelControl _displayNameLabel = new();
+    private readonly LabelControl _passwordLabel = new();
+    private readonly SimpleButton _submit = new();
+    private readonly SimpleButton _switchMode = new();
     private bool _registerMode;
 
     public UserDto? SignedInUser { get; private set; }
 
-    public LoginForm()
+    public LoginForm(IServiceProvider services)
     {
-        Text = "AlgoVision - Kullanıcı Girişi";
-        ClientSize = new Size(420, 360);
+        _services = services;
+        Text = "AlgoVision — Kullanıcı Girişi";
+        ClientSize = new Size(440, 355);
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = MinimizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
-        BackColor = Color.FromArgb(24, 24, 37);
 
-        var title = new Label { Text = "⚡ ALGOVISION", ForeColor = Color.FromArgb(108, 92, 231), Font = new Font("Segoe UI", 18, FontStyle.Bold), AutoSize = true, Location = new Point(115, 20) };
-        AddField("Kullanıcı adı", _username, 85);
-        AddField("E-posta", _email, 135, _emailLabel);
-        AddField("Görünen ad", _displayName, 185, _displayNameLabel);
-        AddField("Parola", _password, 235);
-        _password.UseSystemPasswordChar = true;
+        var title = new LabelControl
+        {
+            Text = "ALGOVISION",
+            Location = new Point(140, 22),
+            Appearance = { Font = new Font("Segoe UI", 18f, FontStyle.Bold), ForeColor = Color.FromArgb(139, 92, 246) }
+        };
+        var subtitle = new LabelControl
+        {
+            Text = "AI-Powered Software Engineering Platform",
+            Location = new Point(92, 54),
+            Appearance = { Font = new Font("Segoe UI", 9f), ForeColor = Color.Gray }
+        };
+
+        AddField("Kullanıcı Adı", _username, 92);
+        AddField("E-posta", _email, 136, _emailLabel);
+        AddField("Görünen Ad", _displayName, 180, _displayNameLabel);
+        AddField("Parola", _password, 224, _passwordLabel);
+        _password.Properties.UseSystemPasswordChar = true;
+
         _submit.Text = "Giriş Yap";
-        _submit.SetBounds(35, 295, 165, 38);
+        _submit.SetBounds(36, 282, 175, 36);
         _submit.Click += async (_, _) => await SubmitAsync();
-        _switchMode.Text = "Hesap oluştur";
-        _switchMode.SetBounds(215, 295, 170, 38);
+
+        _switchMode.Text = "Hesap Oluştur";
+        _switchMode.SetBounds(225, 282, 175, 36);
         _switchMode.Click += (_, _) => SetMode(!_registerMode);
-        Controls.AddRange(new Control[] { title, _submit, _switchMode });
+
+        Controls.AddRange(new Control[] { title, subtitle, _submit, _switchMode });
         AcceptButton = _submit;
         SetMode(false);
     }
 
-    private void AddField(string label, TextBox box, int top, Label? existing = null)
+    private void AddField(string captionText, TextEdit edit, int top, LabelControl? existing = null)
     {
-        var caption = existing ?? new Label();
-        caption.Text = label;
-        caption.ForeColor = Color.White;
-        caption.SetBounds(35, top, 125, 26);
-        box.SetBounds(165, top - 2, 220, 28);
-        Controls.Add(caption);
-        Controls.Add(box);
+        var label = existing ?? new LabelControl();
+        label.Text = captionText;
+        label.SetBounds(36, top + 4, 110, 20);
+        edit.SetBounds(155, top, 245, 26);
+        Controls.Add(label);
+        Controls.Add(edit);
     }
 
     private void SetMode(bool register)
@@ -61,10 +77,20 @@ internal sealed class LoginForm : Form
         _registerMode = register;
         _emailLabel.Visible = _email.Visible = register;
         _displayNameLabel.Visible = _displayName.Visible = register;
-        _submit.Text = register ? "Hesap Oluştur" : "Giriş Yap";
-        _switchMode.Text = register ? "Giriş ekranına dön" : "Hesap oluştur";
-        ClientSize = new Size(420, register ? 410 : 360);
-        _submit.Top = _switchMode.Top = register ? 345 : 295;
+        _submit.Text = register ? "Kaydı Tamamla" : "Giriş Yap";
+        _switchMode.Text = register ? "Girişe Dön" : "Hesap Oluştur";
+        ClientSize = new Size(440, register ? 385 : 325);
+        _submit.Top = _switchMode.Top = register ? 325 : 265;
+        if (!register)
+        {
+            _password.Top = 140;
+            _passwordLabel.Top = 144;
+        }
+        else
+        {
+            _password.Top = 224;
+            _passwordLabel.Top = 228;
+        }
     }
 
     private async Task SubmitAsync()
@@ -72,18 +98,21 @@ internal sealed class LoginForm : Form
         _submit.Enabled = false;
         try
         {
-            using var context = new AlgoVisionDbContext();
-            var service = new AuthenticationService(new UnitOfWork(context));
+            using var scope = _services.CreateScope();
+            var auth = scope.ServiceProvider.GetRequiredService<AuthenticationService>();
             SignedInUser = _registerMode
-                ? await service.RegisterAsync(new UserRegisterDto(_username.Text, _email.Text, _password.Text, _displayName.Text))
-                : await service.LoginAsync(_username.Text, _password.Text);
+                ? await auth.RegisterAsync(new UserRegisterDto(_username.Text, _email.Text, _password.Text, _displayName.Text))
+                : await auth.LoginAsync(_username.Text, _password.Text);
             DialogResult = DialogResult.OK;
             Close();
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, "Hesap işlemi başarısız", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            XtraMessageBox.Show(ex.Message, "Hesap İşlemi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
-        finally { _submit.Enabled = true; }
+        finally
+        {
+            _submit.Enabled = true;
+        }
     }
 }

@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net9.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <RootNamespace>AlgoVision.Engine</RootNamespace>
@@ -11,6 +11,7 @@
   <ItemGroup>
     <ProjectReference Include="..\AlgoVision.Core\AlgoVision.Core.csproj" />
     <ProjectReference Include="..\AlgoVision.Algorithms\AlgoVision.Algorithms.csproj" />
+    <ProjectReference Include="..\AlgoVision.Analysis.Contracts\AlgoVision.Analysis.Contracts.csproj" />
   </ItemGroup>
 
 </Project>
