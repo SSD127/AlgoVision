@@ -9,6 +9,7 @@ using DevExpress.XtraGrid;
 using DevExpress.XtraGrid.Views.Grid;
 using DevExpress.XtraPrinting.Preview;
 using Microsoft.Extensions.DependencyInjection;
+using AlgoVision.UI.Components;
 
 namespace AlgoVision.UI.UserControls;
 
@@ -83,8 +84,14 @@ public class ReportingControl : XtraUserControl
             x.Sim.Note ?? string.Empty)).ToList();
 
         _grid.DataSource = _rows;
-        _view.PopulateColumns();
-        if (_view.Columns["Type"] != null) _view.Columns["Type"].Visible = false;
+        _view.ShowColumns(
+            (nameof(SimulationListRow.Id), "No", 35),
+            (nameof(SimulationListRow.Algorithm), "Algoritma", 95),
+            (nameof(SimulationListRow.CreatedAt), "Tarih", 75),
+            (nameof(SimulationListRow.Comparisons), "Karşılaştırma", 80),
+            (nameof(SimulationListRow.Swaps), "Yer Değiştirme", 85),
+            (nameof(SimulationListRow.TimeMs), "Süre (ms)", 65),
+            (nameof(SimulationListRow.Note), "Not", 80));
     }
 
     private async Task PreviewSelectedAsync()

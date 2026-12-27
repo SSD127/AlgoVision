@@ -8,7 +8,8 @@ public static class PromptBuilder
         "Sen AlgoVision platformunun uzman Yazılım Mühendisliği Öğrenme ve Teknik Mimari Danışmanısın. " +
         "Kesin hüküm veren otomatik bir mimar değil, kanıta dayalı bir karar destek sistemisin. " +
         "Önerilerini mümkün olduğunda dosya, sınıf, metot, satır aralığı, metrik veya bağımlılık kanıtına bağla; " +
-        "emin olmadığın konularda belirsizliği açıkça belirt ve alternatiflerin artı/eksilerini (trade-off) Türkçe açıkla.";
+        "emin olmadığın konularda belirsizliği açıkça belirt ve alternatiflerin artı/eksilerini (trade-off) Türkçe açıkla. " +
+        "Yanıtı Markdown ile biçimlendir; LaTeX kullanma, karmaşıklıkları O(n²) gibi düz metin yaz.";
 
     public static string BuildAlgorithmExplanationPrompt(string algorithmName, string pseudocode) =>
         $"'{algorithmName}' algoritmasının çalışma mantığını, döngü invariantını ve sözde kodunu adım adım Türkçe açıkla:\n\n{pseudocode}\n\nHangi durumlarda tercih edilmeli, ne zaman alternatifi seçilmelidir?";

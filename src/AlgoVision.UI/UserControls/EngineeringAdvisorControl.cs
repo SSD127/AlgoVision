@@ -3,6 +3,7 @@ using AlgoVision.Application.UseCases;
 using AlgoVision.Business.Services;
 using AlgoVision.Core.DTOs;
 using AlgoVision.Core.Enums;
+using AlgoVision.UI.Components;
 using AlgoVision.UI.Forms;
 using DevExpress.XtraEditors;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,7 +16,7 @@ public class EngineeringAdvisorControl : XtraUserControl
     private readonly UserDto _currentUser;
     private readonly ComboBoxEdit _cboContext = new();
     private readonly ComboBoxEdit _cboAlgo = new();
-    private readonly MemoEdit _memoChat = new();
+    private readonly ChatView _chat = new();
     private readonly MemoEdit _memoPrompt = new();
 
     private int? _conversationId;
@@ -60,9 +61,9 @@ public class EngineeringAdvisorControl : XtraUserControl
         var btnNew = new SimpleButton { Text = "+ Yeni Sohbet", Location = new Point(772, 12), Size = new Size(105, 28) };
         var btnHistory = new SimpleButton { Text = "Geçmiş", Location = new Point(885, 12), Size = new Size(85, 28) };
 
-        btnExplain.Click += async (_, _) => await SendQuickAsync($"'{_cboAlgo.Text}' algoritmasının çalışma mantığını ve sözde kodunu açıkla.");
-        btnBigO.Click += async (_, _) => await SendQuickAsync($"'{_cboAlgo.Text}' algoritmasının Best, Average ve Worst karmaşıklıklarını açıkla.");
-        btnQuiz.Click += async (_, _) => await SendQuickAsync($"'{_cboAlgo.Text}' algoritması hakkında 3 soruluk mini quiz hazırla.");
+        btnExplain.Click += async (_, _) => await AskAboutAlgorithmAsync($"'{_cboAlgo.Text}' algoritmasının çalışma mantığını ve sözde kodunu açıkla.");
+        btnBigO.Click += async (_, _) => await AskAboutAlgorithmAsync($"'{_cboAlgo.Text}' algoritmasının Best, Average ve Worst karmaşıklıklarını açıkla.");
+        btnQuiz.Click += async (_, _) => await AskAboutAlgorithmAsync($"'{_cboAlgo.Text}' algoritması hakkında 3 soruluk mini quiz hazırla.");
         btnNew.Click += (_, _) => StartNewConversation();
         btnHistory.Click += async (_, _) => await OpenHistoryAsync();
 
@@ -79,11 +80,9 @@ public class EngineeringAdvisorControl : XtraUserControl
         btnSend.Click += async (_, _) => await SendFromBoxAsync();
         bottom.Controls.AddRange(new Control[] { _memoPrompt, btnSend });
 
-        _memoChat.Dock = DockStyle.Fill;
-        _memoChat.Properties.ReadOnly = true;
-        _memoChat.Font = new Font("Segoe UI", 10f);
+        _chat.Dock = DockStyle.Fill;
 
-        Controls.Add(_memoChat);
+        Controls.Add(_chat);
         Controls.Add(bottom);
         Controls.Add(topBar);
     }
@@ -113,7 +112,7 @@ public class EngineeringAdvisorControl : XtraUserControl
         var list = await convSvc.GetUserConversationsAsync(_currentUser.Id);
         if (list.Count == 0)
         {
-            _memoChat.Text = "AlgoVision Etkileşimli Teknik Danışman hazır.\r\nAlgoritma soruları, fikir analizi veya kod bulguları hakkında soru sorabilirsiniz.\r\n\r\n";
+            _chat.Reset("AlgoVision Etkileşimli Teknik Danışman hazır. Algoritma soruları, fikir analizi veya kod bulguları hakkında soru sorabilirsiniz.");
             return;
         }
 
@@ -123,7 +122,7 @@ public class EngineeringAdvisorControl : XtraUserControl
     private void StartNewConversation()
     {
         _conversationId = null;
-        _memoChat.Text = "Yeni teknik danışman oturumu başlatıldı.\r\n\r\n";
+        _chat.Reset("Yeni teknik danışman oturumu başlatıldı.");
     }
 
     private async Task OpenConversationAsync(int conversationId)
@@ -136,7 +135,8 @@ public class EngineeringAdvisorControl : XtraUserControl
         _activeFinding = null;
         _activeIdea = null;
         _cboContext.SelectedItem = full.ContextType;
-        _memoChat.Text = string.Concat(full.Messages.Select(m => $"[{(m.Role == "user" ? "Siz" : "Danışman")}]\r\n{m.Content.ReplaceLineEndings("\r\n")}\r\n\r\n"));
+        _chat.Reset();
+        foreach (var message in full.Messages) _chat.Append(message.Role == "user" ? "Siz" : "Danışman", message.Content);
     }
 
     private async Task OpenHistoryAsync()
@@ -167,10 +167,17 @@ public class EngineeringAdvisorControl : XtraUserControl
         await SendQuickAsync(text);
     }
 
+    private Task AskAboutAlgorithmAsync(string prompt)
+    {
+        // These buttons are about the chosen algorithm, not the finding or idea discussed before.
+        _cboContext.SelectedItem = AdvisorContextType.Algorithm;
+        return SendQuickAsync(prompt);
+    }
+
     private async Task SendQuickAsync(string prompt)
     {
         var ctx = _cboContext.SelectedItem is AdvisorContextType c ? c : AdvisorContextType.General;
-        AppendChat("Siz", prompt);
+        _chat.Append("Siz", prompt);
 
         try
         {
@@ -188,18 +195,11 @@ public class EngineeringAdvisorControl : XtraUserControl
                 _activeIdea));
 
             _conversationId = convId;
-            AppendChat($"Danışman ({response.ProviderName})", response.Content);
+            _chat.Append($"Danışman ({response.ProviderName})", response.Content);
         }
         catch (Exception ex)
         {
-            AppendChat("Hata", ex.Message);
+            _chat.Append("Hata", ex.Message);
         }
-    }
-
-    private void AppendChat(string speaker, string message)
-    {
-        _memoChat.Text += $"[{speaker}]\r\n{message.ReplaceLineEndings("\r\n")}\r\n\r\n";
-        _memoChat.SelectionStart = _memoChat.Text.Length;
-        _memoChat.ScrollToCaret();
     }
 }

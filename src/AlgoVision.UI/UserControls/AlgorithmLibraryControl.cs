@@ -7,6 +7,7 @@ using DevExpress.XtraEditors;
 using DevExpress.XtraGrid;
 using DevExpress.XtraGrid.Views.Grid;
 using Microsoft.Extensions.DependencyInjection;
+using AlgoVision.UI.Components;
 
 namespace AlgoVision.UI.UserControls;
 
@@ -119,9 +120,14 @@ public class AlgorithmLibraryControl : XtraUserControl
             .ToList();
 
         _grid.DataSource = filtered;
-        _view.PopulateColumns();
-        if (_view.Columns["Pseudocode"] != null) _view.Columns["Pseudocode"].Visible = false;
-        if (_view.Columns["CategoryId"] != null) _view.Columns["CategoryId"].Visible = false;
+        _view.ShowColumns(
+            (nameof(AlgorithmDto.CategoryName), "Kategori", 120),
+            (nameof(AlgorithmDto.Name), "Algoritma", 150),
+            (nameof(AlgorithmDto.Description), "Açıklama", 180),
+            (nameof(AlgorithmDto.BestCase), "En İyi", 70),
+            (nameof(AlgorithmDto.AverageCase), "Ortalama", 70),
+            (nameof(AlgorithmDto.WorstCase), "En Kötü", 70),
+            (nameof(AlgorithmDto.SpaceComplexity), "Bellek", 60));
         ShowSelectedDetails();
     }
 

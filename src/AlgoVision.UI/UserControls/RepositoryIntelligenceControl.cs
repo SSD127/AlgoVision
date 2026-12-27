@@ -10,10 +10,10 @@ using DevExpress.Diagram.Core;
 using DevExpress.XtraDiagram;
 using DevExpress.XtraEditors;
 using DevExpress.XtraGrid;
-using DevExpress.XtraGrid.Columns;
 using DevExpress.XtraGrid.Views.Grid;
 using DevExpress.XtraTab;
 using Microsoft.Extensions.DependencyInjection;
+using AlgoVision.UI.Components;
 
 namespace AlgoVision.UI.UserControls;
 
@@ -239,7 +239,7 @@ public class RepositoryIntelligenceControl : XtraUserControl
             "Kalite skoru = 100 − (1000 satır başına, önem ve tespit güveniyle ağırlıklı bulgu puanı)."));
 
         _gridFindings.DataSource = _lastFindings;
-        ShowColumns(_viewFindings,
+        _viewFindings.ShowColumns(
             (nameof(FindingDto.FindingId), "No", 60),
             (nameof(FindingDto.Severity), "Önem", 70),
             (nameof(FindingDto.Title), "Bulgu", 300),
@@ -248,7 +248,7 @@ public class RepositoryIntelligenceControl : XtraUserControl
             (nameof(FindingDto.Confidence), "Güven", 60));
 
         _gridFunctions.DataSource = analysis.Metrics.HotspotFunctions;
-        ShowColumns(_viewFunctions,
+        _viewFunctions.ShowColumns(
             (nameof(FunctionHotspotModel.RiskLevel), "Risk", 65),
             (nameof(FunctionHotspotModel.Function), "Fonksiyon", 270),
             (nameof(FunctionHotspotModel.CyclomaticComplexity), "McCabe", 65),
@@ -260,7 +260,7 @@ public class RepositoryIntelligenceControl : XtraUserControl
             (nameof(FunctionHotspotModel.StartLine), "Başlangıç", 65));
 
         _gridInventory.DataSource = analysis.LanguageInventory;
-        ShowColumns(_viewInventory,
+        _viewInventory.ShowColumns(
             (nameof(LanguageInventoryItem.Language), "Dil", 120),
             (nameof(LanguageInventoryItem.FileCount), "Dosya", 80),
             (nameof(LanguageInventoryItem.LineCount), "Satır", 80),
@@ -442,19 +442,6 @@ public class RepositoryIntelligenceControl : XtraUserControl
         "moderate" => "Orta",
         _ => "Düşük"
     };
-
-    private static void ShowColumns(GridView view, params (string Field, string Caption, int Width)[] columns)
-    {
-        view.PopulateColumns();
-        foreach (GridColumn column in view.Columns) column.Visible = false;
-        for (int i = 0; i < columns.Length; i++)
-        {
-            var column = view.Columns[columns[i].Field];
-            column.Caption = columns[i].Caption;
-            column.Width = columns[i].Width;
-            column.VisibleIndex = i;
-        }
-    }
 
     private static void PaintRisk(RowCellStyleEventArgs e, string field, string level)
     {

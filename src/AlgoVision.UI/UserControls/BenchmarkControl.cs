@@ -9,6 +9,7 @@ using DevExpress.XtraGrid;
 using DevExpress.XtraGrid.Views.Grid;
 using DevExpress.XtraTab;
 using Microsoft.Extensions.DependencyInjection;
+using AlgoVision.UI.Components;
 
 namespace AlgoVision.UI.UserControls;
 
@@ -145,7 +146,20 @@ public class BenchmarkControl : XtraUserControl
         _lastResults = comparison.Items.ToList();
         _lblSummary.Text = comparison.Summary;
         _grid.DataSource = _lastResults;
-        _view.PopulateColumns();
+        _view.ShowColumns(
+            (nameof(BenchmarkResultItemDto.AlgorithmName), "Algoritma", 95),
+            (nameof(BenchmarkResultItemDto.DataSize), "N", 50),
+            (nameof(BenchmarkResultItemDto.ElapsedMilliseconds), "Süre (ms)", 75),
+            (nameof(BenchmarkResultItemDto.Comparisons), "Karşılaştırma", 85),
+            (nameof(BenchmarkResultItemDto.Swaps), "Yer Değiştirme", 90),
+            (nameof(BenchmarkResultItemDto.Operations), "Toplam İşlem", 85),
+            (nameof(BenchmarkResultItemDto.MemoryBytes), "Ek Bellek (B)", 85),
+            (nameof(BenchmarkResultItemDto.TheoreticalComplexity), "Teorik", 75),
+            (nameof(BenchmarkResultItemDto.TheoreticalOperations), "Teorik İşlem", 85),
+            (nameof(BenchmarkResultItemDto.OperationRatio), "Ölçülen / Teorik", 95));
+        var time = _view.Columns[nameof(BenchmarkResultItemDto.ElapsedMilliseconds)];
+        time.DisplayFormat.FormatType = DevExpress.Utils.FormatType.Numeric;
+        time.DisplayFormat.FormatString = "0.0000";
 
         _chart.Series.Clear();
         foreach (var group in _lastResults.GroupBy(r => r.AlgorithmName))
