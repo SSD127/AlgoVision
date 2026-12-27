@@ -46,8 +46,8 @@ public sealed class ManagedPolyMetricClient : IPolyMetricClient, IDisposable
             if (_client != null && _process is { HasExited: false }) return _client;
             Stop();
 
-            var python = _serviceDirectory == null ? null : Path.Combine(_serviceDirectory, ".venv", "Scripts", "python.exe");
-            if (python == null || !File.Exists(python))
+            var python = FindPython(_serviceDirectory);
+            if (python == null)
             {
                 UnavailableReason = "PolyMetric kurulu değil; services/PolyMetric/setup.ps1 dosyasını bir kez çalıştırın.";
                 return null;
@@ -102,6 +102,16 @@ public sealed class ManagedPolyMetricClient : IPolyMetricClient, IDisposable
         }
         return null;
     }
+
+    /// <summary>The development .venv, or the Python copy that the installer places next to the service.</summary>
+    private static string? FindPython(string? serviceDirectory) =>
+        serviceDirectory == null
+            ? null
+            : new[]
+            {
+                Path.Combine(serviceDirectory, ".venv", "Scripts", "python.exe"),
+                Path.Combine(serviceDirectory, "python", "python.exe")
+            }.FirstOrDefault(File.Exists);
 
     private static int FindFreePort()
     {

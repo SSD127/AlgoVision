@@ -49,6 +49,13 @@ dotnet run --project src/AlgoVision.UI
 
 PolyMetric'i AlgoVision kendisi başlatır ve kapatır. Kurulu değilse yerel, daha yaklaşık bir analiz kullanılır ve ekranda bu belirtilir.
 
+### Kurulum dosyası (setup)
+`installer/Output/AlgoVision_Setup.exe` dosyasını üretir (Inno Setup 6 gerekir). .NET ve Python pakete dahildir; API anahtarı ve veritabanı dahil edilmez.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File installer/build.ps1
+```
+
 ## Testler
 ```powershell
 dotnet test AlgoVision.sln

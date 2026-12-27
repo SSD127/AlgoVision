@@ -138,7 +138,7 @@ Git, GitHub & Sürüm yönetimi\\\bottomrule
  PolyMetric bütünleştirmesi/7/8/ana!75,
  Test ve arayüz düzeltmeleri/7/8/ana!75,
  Raporun hazırlanması/7/9/ana!75,
- Kurulum paketi (setup)/8/9/orange!55,
+ Kurulum paketi (setup)/7/8/ana!75,
  Sunum ve teslim/8/10/orange!55}{
  \draw[gray!25](-5.2,-\n)--(10,-\n);\node[anchor=west] at (-5.2,-\n+.5){\t};
  \fill[\c,rounded corners=1.5pt](\a+.06,-\n+.2)rectangle(\b-.06,-\n+.8);}
@@ -490,9 +490,22 @@ Birim testlerin yanında giriş, kayıt, simülasyon, benchmark, analiz, danış
 \bolum{PROJE TESLİM}
 Kaynak kod \url{https://github.com/SSD127/AlgoVision} adresindedir. Uygulama 64 bit Windows üzerinde çalışır.
 
-% TODO: Setup (.exe) hazir olunca kurulum sihirbazinin ekran goruntuleri bu alt bolume eklenecek.
 \subsection{Setup ile Kurulum}
-\fbox{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule}{\textbf{[TAMAMLANACAK]} Kurulum dosyası (setup .exe) hazırlandığında adımları ekran görüntüleriyle burada anlatılacaktır.}}
+Uygulama tek bir kurulum dosyasıyla (\kod{AlgoVision\_Setup.exe}, yaklaşık 150 MB) teslim edilir. .NET, Python ve analiz servisi paketin içindedir; ayrıca bir program kurmak veya internete bağlanmak gerekmez. Kurulum yalnızca oturum açan kullanıcı için yapılır ve yönetici izni istemez.
+\begin{enumerate}
+\item \kod{AlgoVision\_Setup.exe} dosyasını çalıştırın. Dosya dijital olarak imzalanmadığı için Windows bir uyarı gösterirse \emph{Ek bilgi} ve ardından \emph{Yine de çalıştır} seçeneğine basın.
+\item Karşılama ekranında \emph{Sonraki} düğmesine basın.
+\item Kurulum klasörünü onaylayın veya \emph{Göz at} ile değiştirin (Şekil~\ref{fig:kur1}).
+\begin{figure}[H]\centering\includegraphics[width=.485\linewidth]{kurulum_1.png}\hfill\includegraphics[width=.485\linewidth]{kurulum_2.png}\caption{Karşılama ekranı (solda) ve kurulum konumu (sağda)}\label{fig:kur1}\end{figure}
+\item Masaüstü simgesi isteyip istemediğinizi seçin.
+\item Özeti kontrol edip \emph{Kur} düğmesine basın (Şekil~\ref{fig:kur2}).
+\begin{figure}[H]\centering\includegraphics[width=.485\linewidth]{kurulum_3.png}\hfill\includegraphics[width=.485\linewidth]{kurulum_4.png}\caption{Ek işlemler (solda) ve kurulum özeti (sağda)}\label{fig:kur2}\end{figure}
+\item Dosyaların kopyalanmasını bekleyin.
+\item \emph{Bitti} düğmesine basın (Şekil~\ref{fig:kur3}). Seçenek işaretliyse uygulama açılır.
+\begin{figure}[H]\centering\includegraphics[width=.485\linewidth]{kurulum_5.png}\hfill\includegraphics[width=.485\linewidth]{kurulum_6.png}\caption{Kurulumun ilerleyişi (solda) ve tamamlanması (sağda)}\label{fig:kur3}\end{figure}
+\item Giriş formunda (Şekil~\ref{fig:giris}) \emph{Hesap Oluştur} ile kayıt olun ve uygulamayı kullanmaya başlayın.
+\end{enumerate}
+Denemek için \emph{Repository Intelligence} ekranındaki \emph{Örnekler} menüsünde iki hazır proje vardır. Uygulama, Windows'un \emph{Yüklü uygulamalar} listesinden kaldırılır; kullanıcının veritabanı (\kod{algovision.db}) kurulum klasöründe bırakılır.
 
 \subsection{Kaynak Koddan Kurulum}
 Gerekenler: .NET 9 SDK, DevExpress WinForms 26.1 (lisans veya deneme sürümü) ve Python.
@@ -522,7 +535,7 @@ AlgoVision, algoritma öğrenimi ile gerçek kod analizini aynı uygulamada birl
 
 \textbf{Artıları.} Bulgular dosya, satır ve ölçüm değeriyle kanıtlanır. Analiz için kodun çalıştırılması gerekmez. İnternet olmadan da kullanılabilir. Simülasyonlar geri alınabilir ve ölçümler teoriyle karşılaştırılır. Katmanlı yapı, modüllerin birbirinden bağımsız test edilmesini sağlar.
 
-\textbf{Eksileri.} Uygulama yalnızca Windows'ta çalışır ve ticari bir arayüz kütüphanesine bağlıdır. Tam doğruluktaki analiz için Python ortamı gerekir. Statik analiz, kodun çalışma anındaki davranışını göremez; bu nedenle bulgular kesin hüküm değil, incelenmesi gereken adaylardır.
+\textbf{Eksileri.} Uygulama yalnızca Windows'ta çalışır ve ticari bir arayüz kütüphanesine bağlıdır. Analiz motoru Python ile çalıştığından kurulum paketi büyüktür (yaklaşık 150 MB). Statik analiz, kodun çalışma anındaki davranışını göremez; bu nedenle bulgular kesin hüküm değil, incelenmesi gereken adaylardır.
 
 \textbf{Neden tercih edilmeli?} Algoritma görselleştirme araçları gerçek koda, kod analiz araçları ise öğrenmeye odaklanmaz. AlgoVision ölçümü, açıklamayı ve tasarım önerisini tek yerde sunar.
 

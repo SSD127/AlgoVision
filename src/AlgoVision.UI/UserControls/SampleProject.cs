@@ -10,10 +10,14 @@ public sealed record SampleProject(string Name, string Path)
         for (var dir = new DirectoryInfo(startDirectory); dir != null; dir = dir.Parent)
         {
             var samples = System.IO.Path.Combine(dir.FullName, "samples");
-            var source = System.IO.Path.Combine(dir.FullName, "src");
-            if (!File.Exists(System.IO.Path.Combine(dir.FullName, "AlgoVision.sln"))) continue;
+            var isRepository = File.Exists(System.IO.Path.Combine(dir.FullName, "AlgoVision.sln"));
+            // An installed copy has the samples next to the executable but not AlgoVision's own source.
+            var isInstalled = dir.FullName.TrimEnd('\\') == startDirectory.TrimEnd('\\') && Directory.Exists(samples);
+            if (!isRepository && !isInstalled) continue;
 
-            var projects = new List<SampleProject> { new("AlgoVision (kendi kaynak kodu)", source) };
+            var projects = new List<SampleProject>();
+            if (isRepository)
+                projects.Add(new("AlgoVision (kendi kaynak kodu)", System.IO.Path.Combine(dir.FullName, "src")));
             if (Directory.Exists(samples))
                 projects.AddRange(Directory.GetDirectories(samples).Order().Select(d => new SampleProject(System.IO.Path.GetFileName(d), d)));
             return projects;

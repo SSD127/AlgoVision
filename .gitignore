@@ -45,3 +45,6 @@ Desktop.ini
 $RECYCLE.BIN/
 *.tmp
 *.log
+
+## Installer output
+installer/Output/
