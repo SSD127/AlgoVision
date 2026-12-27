@@ -52,7 +52,7 @@ public class IdeaToArchitectureControl : XtraUserControl
         _memoClarifications.SetBounds(115, 114, 540, 56);
         _memoClarifications.Properties.NullValuePrompt = "İsteğe bağlı: günlük işlem hacmi, hedef platform (masaüstü/web), gerçek zaman gereksinimleri...";
 
-        var btnAnalyze = new SimpleButton { Text = "Fikri Analiz Et & Tasarla", Location = new Point(675, 42), Size = new Size(185, 36) };
+        var btnAnalyze = new SimpleButton { Text = "Fikri Analiz Et ve Tasarla", Location = new Point(675, 42), Size = new Size(185, 36) };
         btnAnalyze.Click += async (_, _) => await AnalyzeIdeaAsync();
 
         var btnAskAdvisor = new SimpleButton { Text = "Danışmana Sor", Location = new Point(675, 86), Size = new Size(185, 32) };
@@ -71,7 +71,7 @@ public class IdeaToArchitectureControl : XtraUserControl
 
         var tabs = new XtraTabControl { Dock = DockStyle.Fill };
 
-        var tabReq = new XtraTabPage { Text = "Gereksinimler & Belirsizlikler" };
+        var tabReq = new XtraTabPage { Text = "Gereksinimler ve Belirsizlikler" };
         _memoRequirements.Dock = DockStyle.Fill;
         _memoRequirements.Properties.ReadOnly = true;
         _memoRequirements.Font = new Font("Segoe UI", 9.5f);

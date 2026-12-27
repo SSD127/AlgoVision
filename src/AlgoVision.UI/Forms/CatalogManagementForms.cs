@@ -1,3 +1,4 @@
+using AlgoVision.UI.Components;
 using AlgoVision.Business.Services;
 using AlgoVision.Core.DTOs;
 using AlgoVision.Core.Entities;
@@ -164,7 +165,9 @@ internal sealed class CategoryManagementForm : XtraForm
         using var scope = _services.CreateScope();
         var svc = scope.ServiceProvider.GetRequiredService<AlgorithmService>();
         _grid.DataSource = await svc.GetAllCategoriesAsync();
-        _view.PopulateColumns();
+        _view.ShowColumns(
+            (nameof(AlgorithmCategory.Name), "Kategori", 160),
+            (nameof(AlgorithmCategory.Description), "Açıklama", 360));
     }
 
     private async Task AddAsync()

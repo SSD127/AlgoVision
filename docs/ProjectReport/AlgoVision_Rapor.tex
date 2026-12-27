@@ -1,0 +1,613 @@
+% AlgoVision proje raporu. XeLaTeX / LuaLaTeX / Tectonic ile derlenir.
+% Overleaf: Menu > Compiler > XeLaTeX. "images" klasoru bu dosyanin yaninda olmalidir.
+\documentclass[12pt,a4paper]{article}
+
+% ---------- KAPAK BILGILERI: yalnizca burayi doldurun ----------
+\newcommand{\ogrenciNo}{[ÖĞRENCİ NO]}
+\newcommand{\ogrenciAdi}{[Ad SOYAD]}
+\newcommand{\teslimTarihi}{OCAK – 2027}
+% ---------------------------------------------------------------
+
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{fontspec}
+\IfFontExistsTF{Times New Roman}{\setmainfont{Times New Roman}}{\setmainfont{TeX Gyre Termes}}
+\IfFontExistsTF{Consolas}{\setmonofont[Scale=0.88]{Consolas}}{\setmonofont[Scale=0.88]{DejaVu Sans Mono}}
+\usepackage[turkish,shorthands=off]{babel}
+\usepackage{graphicx,array,tabularx,longtable,booktabs,float,enumitem,titlesec,xcolor,caption,fancyvrb,amsmath}
+\usepackage{tikz,pdflscape,afterpage}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,shapes.multipart,fit,calc}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xurl}
+\hypersetup{pdftitle={AlgoVision Proje Raporu}}
+\graphicspath{{images/}}
+\setlength{\parindent}{0pt}\setlength{\parskip}{6pt}
+\setlist{nosep,leftmargin=1.4em}
+\titleformat{\section}{\bfseries\fontsize{14}{17}\selectfont}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\bfseries\fontsize{12}{15}\selectfont}{\thesubsection}{0.6em}{}
+\titleformat{\subsubsection}{\bfseries\itshape\fontsize{12}{15}\selectfont}{\thesubsubsection}{0.6em}{}
+\newcommand{\bolum}[1]{\clearpage\section{#1}}
+\captionsetup{font=small,labelfont=bf}
+\emergencystretch=3em\tolerance=2500
+\newcommand{\kod}[1]{\texttt{#1}}
+\newcommand{\ekran}[4][.9\linewidth]{\begin{figure}[H]\centering\includegraphics[width=#1]{#2}\caption{#3}\label{#4}\end{figure}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\definecolor{ana}{RGB}{40,55,110}
+\tikzset{
+  >={Stealth[length=2mm]},
+  sinif/.style={rectangle split,rectangle split parts=3,draw=ana,fill=ana!4,font=\scriptsize,align=left,inner sep=2.5pt},
+  arayuz/.style={rectangle split,rectangle split parts=2,draw=ana,fill=teal!7,font=\scriptsize,align=left,inner sep=2.5pt},
+  kalitim/.style={-{Triangle[open,length=2.6mm,width=2.6mm]}},
+  gercek/.style={-{Triangle[open,length=2.6mm,width=2.6mm]},dashed},
+  kullan/.style={->,dashed},
+  iliski/.style={->},
+  eylem/.style={rounded corners=5pt,draw=ana,fill=ana!5,font=\footnotesize,align=center,minimum height=7mm,inner sep=4pt},
+  karar/.style={diamond,aspect=2.4,draw=ana,fill=orange!12,font=\footnotesize,align=center,inner sep=1pt},
+  tablo/.style={rectangle split,rectangle split parts=2,draw=ana,fill=ana!4,font=\scriptsize,align=left,inner sep=2.5pt},
+  kart/.style={font=\scriptsize,fill=white,inner sep=1pt},
+}
+\newcommand{\aktor}[3]{\begin{scope}[shift={(#1,#2)}]\draw[thick](0,.55)circle(.17)(0,.38)--(0,-.1)(-.3,.2)--(.3,.2)(0,-.1)--(-.25,-.5)(0,-.1)--(.25,-.5);\node[font=\footnotesize,align=center,below]at(0,-.5){#3};\end{scope}}
+
+\newcommand{\bag}[4]{\draw(#1)--node[kart,pos=.14]{#3}node[kart,pos=.86]{#4}(#2);}
+
+\begin{document}
+% ===================== KAPAK =====================
+\begin{titlepage}\centering\fontsize{14}{20}\selectfont
+\includegraphics[width=4.83cm]{firat_logo.png}\par\vspace{6mm}
+\textbf{FIRAT ÜNİVERSİTESİ}\par TEKNOLOJİ FAKÜLTESİ\par Yazılım Mühendisliği Bölümü\par\vspace{10mm}
+\textbf{YMH219 – NESNE TABANLI PROGRAMLAMA}\par Dersi Proje Uygulaması ve Dokümantasyonu\par\vspace{18mm}
+\textbf{ALGOVISION}\par
+\textbf{Yapay Zekâ Destekli Yazılım Mühendisliği\\ Öğrenme, Analiz ve Tasarım Platformu}\par\vspace{18mm}
+\textbf{Geliştiren}\par \ogrenciNo\ \ogrenciAdi\par\vspace{14mm}
+\textbf{Proje Yürütücüleri}\par Dr. Öğr. Üyesi V. Cem BAYDOĞAN\par Arş. Gör. Hüseyin Alperen DAĞDÖGEN\par
+\vfill\textbf{\teslimTarihi}\par
+\end{titlepage}
+
+\pagenumbering{roman}\setcounter{page}{2}
+\begin{center}\bfseries\fontsize{14}{17}\selectfont ÖNSÖZ VE TEŞEKKÜR\end{center}
+Hayatım boyunca ve bu çalışma süresince desteklerini esirgemeyen aileme ve arkadaşlarıma teşekkürü bir borç bilirim. Kod analizi modülünün temelini oluşturan PolyMetric projesinde emeği geçen ekibe ve ders süresince yol gösteren proje yürütücülerine ayrıca teşekkür ederim. Bu projeyi gerçekleştirme aşamasında yararlandığım her kaynağı kaynaklar kısmında bildirdiğimi taahhüt ederim.
+\begin{flushright}\textbf{\ogrenciAdi}\end{flushright}
+
+\clearpage\renewcommand{\contentsname}{İÇİNDEKİLER}\tableofcontents
+\clearpage\pagenumbering{arabic}
+
+% ===================== 1 =====================
+\section{GİRİŞ}
+\subsection{Projenin Tanıtılması}
+AlgoVision, yazılım mühendisliğinin üç sorusuna tek bir masaüstü uygulamasında cevap arayan bir platformdur: \emph{Bu algoritma nasıl çalışıyor? Bu fikri hangi mimariyle kurmalıyım? Yazdığım kod ne kadar iyi?} Uygulama beş ana modülden oluşur:
+
+\begin{itemize}
+\item \textbf{Algorithm Lab:} 21 algoritmanın adım adım ileri ve geri oynatılabilen simülasyonu ile performans karşılaştırması.
+\item \textbf{Idea-to-Architecture:} Doğal dille yazılan proje fikrinden gereksinim, belirsizlik, mimari seçenek ve UML taslağı üretimi.
+\item \textbf{Repository Intelligence:} Bir klasörün, ZIP dosyasının veya herkese açık GitHub deposunun statik analizi. Projenin öne çıkan modülüdür.
+\item \textbf{Engineering Advisor:} Analiz bulgularını ve algoritmaları açıklayan yapay zekâ destekli teknik danışman.
+\item \textbf{Raporlama ve Geçmiş:} Çalışmaların saklanması, yeniden açılması ve PDF, CSV, HTML olarak dışa aktarılması.
+\end{itemize}
+
+\subsection{Projenin Amacı}
+Projenin amacı, algoritma derslerinde soyut kalan kavramları görünür kılmak ve aynı bakışı gerçek kaynak koda taşımaktır. Kullanıcı bir sıralama algoritmasının karşılaştırma sayısını izledikten sonra, kendi projesindeki bir fonksiyonun karmaşıklığını da aynı uygulamada ölçebilir. Kod analizinde temel ilke \textbf{kanıta dayalı olmaktır}: her bulgu dosya, satır, ölçülen değer, önem ve güven düzeyiyle birlikte verilir. Yapay zekâ bulgu üretmez, yalnızca ölçülmüş bulguyu açıklar.
+
+\subsection{Projenin Kapsamı}
+\begin{tabularx}{\linewidth}{@{}lY@{}}\toprule
+\textbf{Alan} & \textbf{Kapsam}\\\midrule
+Algoritmalar & 6 sıralama (Bubble, Selection, Insertion, Merge, Quick, Heap), 2 arama (Linear, Binary), 6 ikili arama ağacı işlemi (ekleme, arama, silme, üç dolaşma), 7 graf (BFS, DFS, Dijkstra, Bellman-Ford, Floyd-Warshall, Prim, Kruskal)\\
+Kod analizi & C\#, Java, Python, JavaScript, TypeScript, C ve C++ için sözdizimi ağacı (AST) tabanlı ölçüm\\
+Analiz kaynağı & Yerel klasör, ZIP arşivi, herkese açık GitHub adresi\\
+Sınırlar & Analizde en çok 500 dosya, dosya başına 512 KB, GitHub arşivi için 25 MB. İncelenen kod hiçbir zaman çalıştırılmaz.\\
+Kapsam dışı & Özel (private) depolar, kodun otomatik düzeltilmesi, web ve mobil sürüm\\\bottomrule
+\end{tabularx}
+
+\subsection{Kullanılacak Teknolojiler}
+\begin{tabularx}{\linewidth}{@{}lY@{}}\toprule
+\textbf{Teknoloji} & \textbf{Kullanım yeri}\\\midrule
+C\# / .NET 9, Windows Forms & Masaüstü uygulaması ve tüm iş katmanları\\
+DevExpress WinForms 26.1 & Menü, tablo, grafik, diyagram ve \kod{XtraReport} raporları\\
+SQLite, Entity Framework Core 8 & Yerel veritabanı, Code-First eşleme, LINQ sorguları\\
+Python, FastAPI & PolyMetric analiz servisi\\
+Tree-sitter, NetworkX & Kaynak kodun AST'ye çevrilmesi; bağımlılık grafiğinde döngü tespiti\\
+Google Gemini / OpenAI API & Teknik danışman (isteğe bağlı; anahtar yoksa çevrimdışı açıklama)\\
+Markdig & Danışman yanıtlarındaki Markdown biçiminin gösterimi\\
+xUnit, pytest & Birim ve bütünleşme testleri\\
+Git, GitHub & Sürüm yönetimi\\\bottomrule
+\end{tabularx}
+
+% ===================== 2 =====================
+\bolum{PROJE PLANI}
+\subsection{Sistemin Kullanıcıları}
+\begin{itemize}
+\item \textbf{Öğrenci:} Algoritmaları izler, kendi verisiyle dener, ödev veya proje kodunu ölçer.
+\item \textbf{Eğitmen:} Derste simülasyonları gösterir, bir projeyi nesnel ölçütlerle inceler.
+\item \textbf{Yazılım geliştirici:} Deposundaki riskli fonksiyonları, döngüsel bağımlılıkları ve katman ihlallerini bulur.
+\end{itemize}
+Üç kullanıcı tipi de aynı yetkilere sahiptir; sistemde ayrı bir yönetici rolü yoktur. Her kullanıcı yalnızca kendi simülasyon, veri kümesi, analiz ve sohbet kayıtlarını görür.
+
+\subsection{GANT İş Akış Diyagramı}
+Şekil~\ref{fig:gantt} haftalık çalışma planını gösterir. Tamamlanan işler Git sürüm geçmişindeki tarihlere göre yerleştirilmiştir; açık renkli çubuklar kalan işlerdir.
+
+\begin{figure}[H]\centering
+\begin{tikzpicture}[x=0.98cm,y=0.62cm,font=\scriptsize]
+\foreach \h [count=\i from 0] in {2 Kas,9 Kas,16 Kas,23 Kas,30 Kas,7 Ara,14 Ara,21 Ara,28 Ara,4 Oca}{\node[rotate=45,anchor=west] at (\i+.35,.25){\h};\draw[gray!35](\i,0)--(\i,-11);}
+\draw[gray!35](10,0)--(10,-11);
+\foreach \t/\a/\b/\c [count=\n] in {
+ Katmanlı mimari ve veritabanı/0/1/ana!75,
+ Algoritmalar ve simülasyon motoru/0/1/ana!75,
+ İlk arayüz ve birim testleri/0/1/ana!75,
+ Birleşik gereksinim dokümanı/6/7/ana!75,
+ Graf algoritmaları ve AI bağlantısı/6/7/ana!75,
+ Veri kümesi ve geçmiş yönetimi/7/8/ana!75,
+ PolyMetric bütünleştirmesi/7/8/ana!75,
+ Test ve arayüz düzeltmeleri/7/8/ana!75,
+ Raporun hazırlanması/7/9/ana!75,
+ Kurulum paketi (setup)/8/9/orange!55,
+ Sunum ve teslim/8/10/orange!55}{
+ \draw[gray!25](-5.2,-\n)--(10,-\n);\node[anchor=west] at (-5.2,-\n+.5){\t};
+ \fill[\c,rounded corners=1.5pt](\a+.06,-\n+.2)rectangle(\b-.06,-\n+.8);}
+\end{tikzpicture}
+\caption{GANT iş akış diyagramı (sütunlar haftanın başlangıç günüdür)}\label{fig:gantt}\end{figure}
+
+\subsection{İşlevsel İhtiyaçlar (Olmazsa Olmazlar)}
+\begin{enumerate}[label=Fİ-\arabic*.,leftmargin=3.2em]
+\item Kullanıcı kayıt olabilmeli, giriş yapabilmeli, profilini ve parolasını değiştirebilmelidir.
+\item Algoritmalar ve kategoriler listelenebilmeli, aranabilmeli, eklenebilmeli, düzenlenebilmeli ve silinebilmelidir.
+\item Algoritmalar adım adım izlenebilmeli, geri alınabilmeli, hızı ayarlanabilmelidir.
+\item Veri kümeleri kaydedilebilmeli, güncellenebilmeli ve yeniden kullanılabilmelidir.
+\item Seçilen algoritmalar farklı veri boyutlarında ölçülüp teorik karmaşıklıkla karşılaştırılabilmelidir.
+\item Klasör, ZIP veya GitHub deposu analiz edilebilmeli; metrikler, bulgular ve bağımlılık grafiği gösterilebilmelidir.
+\item Proje fikrinden gereksinim, mimari seçenek ve UML taslağı üretilebilmelidir.
+\item Bulgular ve algoritmalar hakkında teknik danışmana soru sorulabilmelidir.
+\item Simülasyon, benchmark ve depo analizi sonuçları PDF olarak alınabilmelidir.
+\end{enumerate}
+
+\subsection{İşlevsel Olmayan İhtiyaçlar (İlave Özellikler)}
+\begin{itemize}
+\item \textbf{Güvenlik:} Parolalar PBKDF2 (SHA-256, 100\,000 tekrar) ve kullanıcıya özel tuz ile saklanır. API anahtarları kaynak kodda bulunmaz. ZIP içindeki güvensiz yollar (Zip Slip) reddedilir.
+\item \textbf{Gizlilik:} Yapay zekâ servisine kaynak kod gönderilmez; yalnızca soru, sohbet geçmişi, bulgunun ölçümleri ve konumu gider.
+\item \textbf{Dayanıklılık:} Analiz servisi veya internet yoksa uygulama yerel çözümleyici ve çevrimdışı açıklama ile çalışmayı sürdürür ve bunu ekranda belirtir.
+\item \textbf{Kullanılabilirlik:} Analiz servisi elle başlatılmaz; uygulama onu kendisi açar ve kapatır. Hatalar Türkçe ve anlaşılır iletilerle gösterilir.
+\item \textbf{Genişletilebilirlik:} Yeni algoritma, ortak taban sınıftan türetilip fabrikaya kaydedilerek eklenir.
+\end{itemize}
+
+\subsection{UML Diyagramları (Class, Activity, Use-Case, Sequence, Interaction)}
+\subsubsection{Kullanım Durumu (Use-Case) Diyagramı}
+\begin{figure}[H]\centering\resizebox{.78\linewidth}{!}{%
+\begin{tikzpicture}[uc/.style={ellipse,draw=ana,fill=ana!5,font=\footnotesize,align=center,minimum width=4.4cm,minimum height=9mm,inner sep=1pt}]
+\draw[rounded corners,draw=gray](-2.7,1)rectangle(9.2,-11.1);\node[font=\bfseries\footnotesize] at (3.25,.65){AlgoVision};
+\node[uc](u1)at(0,-.4){Giriş yap / kayıt ol};
+\node[uc](u2)at(0,-1.9){Algoritma kataloğunu yönet};
+\node[uc](u3)at(0,-3.4){Simülasyon çalıştır};
+\node[uc](u4)at(0,-4.9){Benchmark yap};
+\node[uc](u5)at(0,-6.4){Fikirden mimari üret};
+\node[uc](u6)at(0,-7.9){Depo analiz et};
+\node[uc](u7)at(0,-9.4){Danışmana soru sor};
+\node[uc](e1)at(6.6,-2.6){Veri kümesi kaydet};
+\node[uc](e2)at(6.6,-4.4){Rapor dışa aktar\\(PDF / CSV / HTML)};
+\node[uc](e3)at(6.6,-6.6){Kaynağı güvenli oku};
+\node[uc](e4)at(6.6,-8.3){AST ölçümlerini hesapla};
+\node[uc](e5)at(6.6,-10){Bulguyu AI ile açıkla};
+\aktor{-6.1}{-4.6}{Kullanıcı\\(öğrenci, eğitmen,\\geliştirici)}
+\foreach \u in {u1,u2,u3,u4,u5,u6,u7}\draw(-5.6,-4.3)--(\u.west);
+\aktor{11}{-8}{PolyMetric\\servisi}\aktor{11}{-10.2}{AI sağlayıcısı}
+\draw(e4.east)--(10.6,-7.9);\draw(e5.east)--(10.6,-10);
+\draw[kullan](e1)--node[kart]{«extend»}(u3);
+\draw[kullan](e2)--node[kart,pos=.4]{«extend»}(u3);
+\draw[kullan](e2)--node[kart]{«extend»}(u4);
+\draw[kullan](e2)--node[kart,pos=.45]{«extend»}(u6);
+\draw[kullan](u6)--node[kart,pos=.62]{«include»}(e3);
+\draw[kullan](u6)--node[kart,pos=.6]{«include»}(e4);
+\draw[kullan](e5)--node[kart,pos=.35]{«extend»}(u6);
+\end{tikzpicture}}
+\caption{Kullanım durumu diyagramı}\label{fig:usecase}\end{figure}
+
+\subsubsection{Sınıf (Class) Diyagramları}
+Şekil~\ref{fig:class1}, algoritma hiyerarşisini ve simülasyon motorunu gösterir. Ortak davranış soyut taban sınıflarda toplanmış, somut algoritmalar kalıtımla türetilmiştir. Motor somut sınıfları değil \kod{IAlgorithm} arayüzünü tanır.
+
+Şekil~\ref{fig:class2}, depo analizi ile danışmanı gösterir. Dış servislere yalnızca arayüzler üzerinden erişilir; gerçek sınıflar açılışta bağımlılık enjeksiyonu ile verilir.
+
+\begin{landscape}
+\begin{figure}[H]\centering\resizebox{.84\linewidth}{!}{%
+\begin{tikzpicture}
+\node[arayuz](ia)at(0,0){\textbf{«interface» IAlgorithm}\nodepart{two}+ Name : string\\+ Type : AlgorithmType\\+ GenerateSteps(input) : IReadOnlyList<SimulationStep>\\+ Benchmark(input) : MetricsSnapshot};
+\node[sinif](ab)at(0,-3){\textbf{\textit{AlgorithmBase}}\nodepart{two}+ Pseudocode : string\\+ WorstCaseComplexity : string\nodepart{three}+ \textit{GenerateSteps(input)}\\+ \textit{Benchmark(input)}};
+\node[sinif](sb)at(-6.4,-6){\textbf{\textit{SortingAlgorithmBase}}\nodepart{two}\nodepart{three}\# CreateStep(...)};
+\node[sinif](se)at(-2.1,-6){\textbf{\textit{SearchingAlgorithmBase}}\nodepart{two}\nodepart{three}};
+\node[sinif](bst)at(2.3,-6){\textbf{BinarySearchTreeAlgorithm}\nodepart{two}\nodepart{three}+ GenerateSteps(input)};
+\node[sinif](gb)at(7,-6){\textbf{\textit{GraphAlgorithmBase}}\nodepart{two}\nodepart{three}\# CreateGraphStep(...)\\\# SerializeGraphState(...)};
+\node[sinif](s1)at(-6.4,-8.9){\textbf{BubbleSort, SelectionSort,}\\\textbf{InsertionSort, MergeSort,}\\\textbf{QuickSort, HeapSort}\nodepart{two}\nodepart{three}};
+\node[sinif](s2)at(-2.1,-8.9){\textbf{LinearSearch,}\\\textbf{BinarySearch}\nodepart{two}\nodepart{three}};
+\node[sinif](s3)at(2.3,-8.9){\textbf{BstInorder / Preorder /}\\\textbf{PostorderTraversal,}\\\textbf{BstSearch, BstDelete}\nodepart{two}\nodepart{three}};
+\node[sinif](s4)at(7,-8.9){\textbf{BreadthFirstSearch, DepthFirstSearch,}\\\textbf{Dijkstra, BellmanFord, FloydWarshall,}\\\textbf{Prim, Kruskal}\nodepart{two}\nodepart{three}};
+\node[sinif](eng)at(-7,0){\textbf{SimulationEngine}\nodepart{two}+ Playback : PlaybackController\\+ Steps : IReadOnlyList\\+ LastPerformance\nodepart{three}+ SetupSimulation(type, input)};
+\node[sinif](pb)at(-7,-3.2){\textbf{PlaybackController}\nodepart{two}+ CurrentStepIndex : int\\+ SpeedDelayMs : int\nodepart{three}+ PlayAsync(), Pause()\\+ StepForward(), StepBackward()};
+\node[sinif](fac)at(7.3,0){\textbf{«static» AlgorithmFactory}\nodepart{two}– \_registry\nodepart{three}+ Create(type) : IAlgorithm\\+ GetAll()};
+\draw[gercek](ab)--(ia);
+\foreach \x in {sb,se,bst,gb}\draw[kalitim](\x.north)--++(0,.45)-|(ab.south);
+\foreach \a/\b in {s1/sb,s2/se,s3/bst,s4/gb}\draw[kalitim](\a)--(\b);
+\draw[iliski](eng)--(ia);\draw[{Diamond[length=3mm]}->](eng)--(pb);
+\draw[kullan](fac)--node[kart]{«create»}(ia);
+\end{tikzpicture}}
+\caption{Sınıf diyagramı: algoritmalar ve simülasyon motoru}\label{fig:class1}\end{figure}
+\end{landscape}
+
+
+\begin{landscape}
+\begin{figure}[H]\centering\resizebox{.84\linewidth}{!}{%
+\begin{tikzpicture}
+\node[sinif](uc)at(0,0){\textbf{RepositoryIntelligenceUseCase}\nodepart{two}– \_polyMetricClient\\– \_localAnalyzer\\– \_architectureEngine\\– \_manager\nodepart{three}+ ExecuteAsync(command)\\+ OpenAsync(userId, projectId)\\+ GetHistoryAsync(userId)};
+\node[arayuz](ip)at(-6.6,.5){\textbf{«interface» IPolyMetricClient}\nodepart{two}+ CheckHealthAsync()\\+ AnalyzeAsync(request)};
+\node[sinif](mp)at(-8.2,-2.6){\textbf{ManagedPolyMetricClient}\nodepart{two}+ UnavailableReason\nodepart{three}+ EnsureStartedAsync()};
+\node[sinif](hp)at(-4.3,-2.6){\textbf{PolyMetricHttpClient}\nodepart{two}\nodepart{three}+ AnalyzeAsync(request)};
+\node[sinif](en)at(6.4,1.1){\textbf{ArchitectureDesignEngine}\nodepart{two}\nodepart{three}+ EvaluateRules(analysis, files)};
+\node[sinif](la)at(6.4,-.9){\textbf{LocalStaticAnalyzer}\nodepart{two}\nodepart{three}+ AnalyzeFiles(files, warnings)};
+\node[sinif](sv)at(6.4,-3){\textbf{«static» SourceSafetyValidator}\nodepart{two}\nodepart{three}+ ValidatePublicGitHubUrl(url)\\+ ReadZipSafely(path)\\+ ReadDirectorySafely(path)};
+\node[sinif](pm)at(0,-4){\textbf{ProjectAnalysisManager}\nodepart{two}– \_uow : IUnitOfWork\nodepart{three}+ SaveAnalysisAsync(...)\\+ LoadLatestAnalysisAsync(...)};
+\node[arayuz](uow)at(0,-7){\textbf{«interface» IUnitOfWork}\nodepart{two}+ Projects : IRepository<Project>\\+ Findings : IRepository<Finding>\\+ SaveChangesAsync()};
+\node[sinif](ad)at(-8.2,-6){\textbf{EngineeringAdvisorUseCase}\nodepart{two}– \_aiService\\– \_conversationService\nodepart{three}+ AskAsync(command)};
+\node[arayuz](as)at(-8.2,-9){\textbf{«interface» IAssistantService}\nodepart{two}+ SendPromptAsync(request)\\+ ExplainFindingAsync(finding, ...)};
+\node[sinif](ai)at(-2.8,-9.4){\textbf{AIService}\nodepart{two}\nodepart{three}+ SendPromptAsync(request)};
+\node[arayuz](il)at(2.6,-9.4){\textbf{«interface» ILLMProviderAdapter}\nodepart{two}};
+\node[sinif](g)at(7.6,-8.4){\textbf{GeminiProviderAdapter}\nodepart{two}\nodepart{three}};
+\node[sinif](o)at(7.6,-10.3){\textbf{OpenAIProviderAdapter}\nodepart{two}\nodepart{three}};
+\draw[iliski](uc)--(ip);\draw[iliski](uc)--(en);\draw[iliski](uc)--(la);\draw[kullan](uc)--(sv);\draw[iliski](uc)--(pm);\draw[iliski](pm)--(uow);
+\draw[gercek](mp)--(ip);\draw[gercek](hp)--(ip);\draw[iliski](mp)--(hp);
+\draw[iliski](ad)--(as);\draw[gercek](ai)--(as);\draw[iliski](ai)--(il);\draw[gercek](g)--(il);\draw[gercek](o)--(il);
+\end{tikzpicture}}
+\caption{Sınıf diyagramı: depo analizi ve teknik danışman}\label{fig:class2}\end{figure}
+\end{landscape}
+
+\subsubsection{Etkinlik (Activity) Diyagramı}
+\begin{figure}[H]\centering
+\begin{tikzpicture}[node distance=5.5mm]
+\node[circle,fill=black,minimum size=3.5mm,inner sep=0](b){};
+\node[eylem,below=of b](a1){Kaynak türünü ve konumu seç, analizi başlat};
+\node[karar,below=of a1](k1){Kaynak\\güvenli mi?};
+\node[eylem,below=of k1](a2){Kaynak dosyalarını sınırlar içinde oku};
+\node[karar,below=of a2](k2){PolyMetric\\çalışıyor mu?};
+\node[eylem,below left=6mm and 4mm of k2](a3){AST ile ölç\\(PolyMetric)};
+\node[eylem,below right=6mm and 4mm of k2](a4){Yerel çözümleyici ile ölç,\\uyarı ekle};
+\node[eylem,below=21mm of k2,minimum width=9cm](a5){Mimari ve tasarım kurallarını uygula};
+\node[eylem,below=of a5](a6){Kalite skorunu ve riskli fonksiyonları hesapla};
+\node[eylem,below=of a6](a7){Veritabanına kaydet ve sekmelerde göster};
+\node[karar,below=of a7](k3){AI açıklaması\\istendi mi?};
+\node[eylem,right=14mm of k3](a8){Bulguyu danışmana\\gönder, yanıtı göster};
+\node[circle,draw,minimum size=5mm,inner sep=0,below=7mm of k3](e){};\fill(e)circle(1.6mm);
+\node[eylem,right=22mm of k1](h){Nedenini hata\\iletisiyle göster};
+\draw[->](b)--(a1);\draw[->](a1)--(k1);\draw[->](k1)--node[right,font=\scriptsize]{evet}(a2);\draw[->](k1)--node[above,font=\scriptsize]{hayır}(h);
+\draw[->](h)|-(a1);
+\draw[->](a2)--(k2);\draw[->](k2)-|node[above,font=\scriptsize,pos=.3]{evet}(a3);\draw[->](k2)-|node[above,font=\scriptsize,pos=.3]{hayır}(a4);
+\draw[->](a3)--(a3|-a5.north);\draw[->](a4)--(a4|-a5.north);\draw[->](a5)--(a6);\draw[->](a6)--(a7);\draw[->](a7)--(k3);
+\draw[->](k3)--node[above,font=\scriptsize]{evet}(a8);\draw[->](k3)--node[right,font=\scriptsize]{hayır}(e);\draw[->](a8)|-(e);
+\end{tikzpicture}
+\caption{Etkinlik diyagramı: depo analizi}\label{fig:activity}\end{figure}
+
+\subsubsection{Sıralama (Sequence) Diyagramı}
+\begin{figure}[H]\centering\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[x=1cm,y=.82cm,font=\scriptsize]
+\foreach \x/\n in {0/Kullanıcı,3.1/{Repository\\IntelligenceControl},6.6/{Repository\\IntelligenceUseCase},9.9/{SourceSafety\\Validator},12.9/{IPolyMetric\\Client},16/{Architecture\\DesignEngine},19.1/{ProjectAnalysis\\Manager}}{
+ \node[draw=ana,fill=ana!6,align=center,minimum width=2.3cm,minimum height=9mm] at (\x,0){\n};\draw[dashed,gray](\x,-.65)--(\x,-12.4);}
+\foreach \x/\a/\b in {3.1/1.45/12,6.6/2.2/11.1,9.9/3/4,12.9/5/6.3,16/7.3/8.2,19.1/9.2/10.2}\filldraw[draw=ana,fill=white](\x-.1,-\a)rectangle(\x+.1,-\b);
+\draw[->](0,-1.45)--node[above]{Analiz Başlat}(3,-1.45);
+\draw[->](3.2,-2.2)--node[above]{ExecuteAsync(command)}(6.5,-2.2);
+\draw[->](6.7,-3)--node[above]{ReadDirectorySafely()}(9.8,-3);
+\draw[->,dashed](9.8,-4)--node[above]{dosyalar, uyarılar}(6.7,-4);
+\draw[->](6.7,-5)--node[above,pos=.75]{AnalyzeAsync()}(12.8,-5);
+\draw[->,dashed](12.8,-6.3)--node[above,pos=.25]{AnalysisResponse}(6.7,-6.3);
+\draw[->](6.7,-7.3)--node[above,pos=.8]{EvaluateRules()}(15.9,-7.3);
+\draw[->,dashed](15.9,-8.2)--node[above,pos=.2]{bulgular, skor}(6.7,-8.2);
+\draw[->](6.7,-9.2)--node[above,pos=.85]{SaveAnalysisAsync()}(19,-9.2);
+\draw[->,dashed](19,-10.2)--node[above,pos=.15]{kayıt no}(6.7,-10.2);
+\draw[->,dashed](6.5,-11.1)--node[above]{analiz, bulgular}(3.2,-11.1);
+\draw[->,dashed](3,-12)--node[above]{sekmeler}(0,-12);
+\end{tikzpicture}}
+\caption{Sıralama diyagramı: yerel klasörün analizi (servis çalışırken)}\label{fig:sequence}\end{figure}
+
+\subsubsection{Etkileşim (Interaction / Communication) Diyagramı}
+\begin{figure}[H]\centering
+\begin{tikzpicture}[n/.style={draw=ana,fill=ana!6,font=\scriptsize,align=center,minimum width=2.9cm,minimum height=9mm},m/.style={font=\scriptsize,align=center}]
+\aktor{0}{0}{Kullanıcı}
+\node[n](r)at(4.4,0){:Repository\\IntelligenceControl};
+\node[n](a)at(11,0){:Engineering\\AdvisorControl};
+\node[n](u)at(11,-3.2){:EngineeringAdvisor\\UseCase};
+\node[n](c)at(4.4,-3.2){:ConversationService};
+\node[n](s)at(11,-6.4){:AIService};
+\node[n](g)at(4.4,-6.4){:Gemini\\ProviderAdapter};
+\draw(.5,0)--node[m,above]{1: AI ile Açıkla $\rightarrow$}(r);
+\draw(r)--node[m,above]{2: bulguyu aktar $\rightarrow$}node[m,below]{8: $\rightarrow$ yanıtı göster}(a);
+\draw(a)--node[m,right]{3: AskAsync() $\downarrow$}(u);
+\draw(u)--node[m,above]{4: AddMessageAsync(soru) $\leftarrow$}node[m,below]{7: AddMessageAsync(yanıt) $\leftarrow$}(c);
+\draw(u)--node[m,right]{5: ExplainFindingAsync() $\downarrow$}(s);
+\draw(s)--node[m,above]{6: istek ve geçmiş $\leftarrow$}(g);
+\end{tikzpicture}
+\caption{Etkileşim diyagramı: bir bulgunun yapay zekâ ile açıklanması}\label{fig:communication}\end{figure}
+
+% ===================== 3 =====================
+\bolum{PROJE GERÇEKLEŞTİRİLMESİ}
+\subsection{Modüllerin ve Tüm Formların Tasarımı}
+Uygulama on projeye ayrılmış katmanlı bir yapıdadır. Arayüz iş kurallarını içermez; \kod{Application} katmanındaki kullanım senaryolarını ve \kod{Business} servislerini çağırır.
+
+\begin{tabularx}{\linewidth}{@{}lY@{}}\toprule
+\textbf{Proje} & \textbf{Sorumluluğu}\\\midrule
+\kod{AlgoVision.UI} & Formlar, kullanıcı kontrolleri, bağımlılıkların kurulması\\
+\kod{AlgoVision.Application} & Kullanım senaryoları (use case) ve modüller arası akış\\
+\kod{AlgoVision.Business} & Kimlik doğrulama, katalog, veri kümesi, geçmiş ve analiz kayıt servisleri\\
+\kod{AlgoVision.Engine} & Simülasyon, benchmark, mimari kural motoru, kaynak güvenliği\\
+\kod{AlgoVision.Algorithms} & 21 algoritma ve fabrika\\
+\kod{AlgoVision.DataAccess} & EF Core bağlamı, Repository ve Unit of Work\\
+\kod{AlgoVision.Analysis.Contracts} & PolyMetric sözleşmesi ve istemcileri\\
+\kod{AlgoVision.AI} & Gemini ve OpenAI bağdaştırıcıları, çevrimdışı yanıt\\
+\kod{AlgoVision.Reporting} & PDF, CSV ve HTML çıktıları\\
+\kod{AlgoVision.Core} & Varlıklar, arayüzler, DTO'lar, özel hata sınıfları\\\bottomrule
+\end{tabularx}
+
+\textbf{Nesne tabanlı programlama ilkeleri.} \emph{Kapsülleme}: \kod{PlaybackController} adım listesini gizler, durum yalnızca metotlarıyla değişir. \emph{Kalıtım}: algoritmalar \kod{AlgorithmBase} sınıfından, varlıklar \kod{BaseEntity} sınıfından türer. \emph{Çok biçimlilik}: motor her algoritmayı \kod{IAlgorithm} üzerinden çalıştırır. \emph{Soyutlama}: AI sağlayıcıları ve analiz istemcisi arayüz arkasındadır. Kullanılan tasarım desenleri Factory, Template Method, Adapter, Repository, Unit of Work ve Observer'dır (\kod{StepChanged} olayı).
+
+\subsubsection{Giriş ve Kayıt Formu}
+Uygulama bu formla açılır (Şekil~\ref{fig:giris}). Alanlar boşsa, bilgiler yanlışsa veya kullanıcı adı kullanımdaysa kullanıcıya açık bir ileti gösterilir. \emph{Hesap Oluştur} düğmesi aynı pencereyi kayıt formuna dönüştürür.
+\begin{figure}[H]\centering\includegraphics[width=.47\linewidth]{giris.png}\hfill\includegraphics[width=.47\linewidth]{kayit.png}\caption{Giriş (solda) ve kayıt (sağda) formu}\label{fig:giris}\end{figure}
+
+\subsubsection{Ana Panel}
+Soldaki menü modüller arasında geçişi sağlar. Ana panel AI sağlayıcısının ve PolyMetric servisinin durumunu, modül kısayollarını ve kullanıcının kayıt sayılarını gösterir.
+\ekran{ana_panel.png}{Ana form ve ana panel}{fig:panel}
+
+\subsubsection{Profil Formu}
+Sağ üstteki kullanıcı adından açılır. E-posta, görünen ad ve parola değiştirilebilir; yeni parola için mevcut parola istenir ve en az 8 karakter aranır.
+\ekran[.5\linewidth]{profil.png}{Profil formu}{fig:profil}
+
+\subsubsection{Algoritma Kütüphanesi}
+Algoritmalar en iyi, ortalama ve en kötü durum karmaşıklıklarıyla listelenir. Seçilen algoritmanın açıklaması ve sözde kodu görüntülenir; arama ve kategoriye göre süzme yapılabilir.
+\ekran{kutuphane.png}{Algoritma kütüphanesi}{fig:kutuphane}
+
+\subsubsection{Algoritma Düzenleme ve Kategori Yönetimi Formları}
+Katalog kayıtları bu iki formla eklenir ve düzenlenir (Şekil~\ref{fig:katalog}).
+\begin{figure}[H]\centering\includegraphics[width=.46\linewidth]{algoritma_duzenle.png}\hfill\includegraphics[width=.5\linewidth]{kategoriler.png}\caption{Algoritma düzenleme (solda) ve kategori yönetimi (sağda)}\label{fig:katalog}\end{figure}
+
+\subsubsection{Simülasyon Laboratuvarı}
+Kullanıcı algoritmayı ve veriyi seçer, \emph{Hazırla} ile adımları üretir. Simülasyon oynatılabilir, duraklatılabilir, ileri ve geri alınabilir. Her adımda karşılaştırma ve yer değiştirme sayıları güncellenir. Dizi, ağaç ve graf için üç ayrı görselleştirme vardır.
+\ekran{sim_dizi.png}{Dizi görselleştirmesi: Bubble Sort}{fig:dizi}
+\ekran{sim_agac.png}{Ağaç görselleştirmesi: ikili arama ağacında 55 değerinin aranması}{fig:agac}
+\ekran{sim_graf.png}{Graf görselleştirmesi: Dijkstra; düğümlerdeki parantezli değer güncel uzaklıktır}{fig:graf}
+
+\subsubsection{Kayıtlı Veri Kümeleri Formu}
+Sık kullanılan diziler adlandırılarak kaydedilir, güncellenir, silinir veya simülasyona yüklenir.
+\ekran[.72\linewidth]{veri_kumesi.png}{Kayıtlı veri kümeleri formu}{fig:veri}
+
+\subsubsection{Benchmark ve Analiz}
+Seçilen algoritmalar farklı boyutlarda çalıştırılır. İlk sekme ölçülen süreyi, ikinci sekme ölçülen işlem sayısını teorik büyümeyle birlikte logaritmik eksende gösterir. Çizgilerin paralel olması ölçümün teoriyi izlediği anlamına gelir.
+\ekran{benchmark.png}{Benchmark: deneysel süre}{fig:bench1}
+\ekran{benchmark_teorik.png}{Benchmark: teorik ve deneysel işlem sayısı}{fig:bench2}
+
+\subsubsection{Idea-to-Architecture}
+Proje fikri doğal dille yazılır. Sistem işlevsel ve işlevsel olmayan gereksinimleri, cevaplanması gereken belirsizlikleri, gerekçeli mimari seçenekleri ve UML taslaklarını üretir.
+\ekran{fikir.png}{Idea-to-Architecture ekranı}{fig:fikir}
+
+\subsubsection{Geçmiş Formu}
+Fikir analizi, depo analizi ve sohbet geçmişi aynı formla listelenir; kayıt yeniden açılabilir veya silinebilir.
+\ekran[.72\linewidth]{gecmis.png}{Geçmiş formu}{fig:gecmis}
+
+\subsubsection{Repository Intelligence (Kod Analizi)}
+Projenin öne çıkan modülüdür. Kaynak kod önce güvenlik sınırları içinde okunur, ardından alt modül olarak çalışan PolyMetric servisine verilir. Servis kodu Tree-sitter ile sözdizimi ağacına çevirir ve ölçer; C\# tarafındaki kural motoru bu ölçümlerden bulgu üretir.
+
+\begin{itemize}
+\item \textbf{McCabe karmaşıklığı:} $M = 1 + \text{karar sayısı}$. Karar olarak \kod{if}, döngü, \kod{catch}, üçlü işleç, her \kod{case}, \kod{\&\&} ve \kod{||} sayılır.
+\item \textbf{Halstead hacmi:} $V = N \log_2 n$. $N$ toplam, $n$ farklı işleç ve işlenen sayısıdır.
+\item \textbf{Risk düzeyi:} McCabe değeri 10, 20 ve 50 sınırlarına göre belirlenir. Halstead hacmi 1000'den büyük ve McCabe en az 6 ise bir düzey artırılır.
+\item \textbf{Kalite skoru:} 100'den, önem ve güvenle ağırlıklandırılmış bulguların 1000 satıra düşen payı çıkarılır. Böylece büyük projeler yalnızca büyük oldukları için cezalandırılmaz.
+\end{itemize}
+
+Kural motoru büyük sınıfları (SRP), yüksek karmaşıklığı, uzun parametre listelerini, döngüsel modül bağımlılıklarını, arayüzün veri erişimine doğrudan bağlanmasını ve SQL birleştirme gibi güvenlik risklerini arar.
+
+Şekil~\ref{fig:bulgu}--\ref{fig:dongu}, bilerek kusurlu yazılmış örnek \emph{Sipariş Sistemi} projesinin analizidir. Beş bulgu arasında katman ihlali, döngüsel bağımlılık ve SQL birleştirme vardır. En riskli fonksiyon, McCabe değeri 23 olan \kod{PriceCalculator.Calculate}'tir.
+\ekran{depo_bulgular_a.png}{Kanıtlı bulgular sekmesi}{fig:bulgu}
+\ekran{depo_fonksiyonlar_a.png}{Riskli fonksiyonlar sekmesi}{fig:riskli}
+\ekran{depo_graf_a.png}{Bağımlılık grafiği; döngü kırmızı gösterilir}{fig:dongu}
+\ekran{depo_diller_b.png}{Dil envanteri sekmesi}{fig:diller}
+AlgoVision kendi kaynak kodunu da analiz edebilir. Şekil~\ref{fig:oz}'de on modül, 22 bağımlılık ve sıfır döngü görülür; modüller arasında döngüsel bağımlılık olmadığı böylece araçla doğrulanmıştır. Arayüzün \kod{DataAccess} bağı, bağımlılıkların kurulduğu \kod{Program.cs} dosyasından gelir. Aynı analizde kalite skoru 88/100, ortalama McCabe 2,95 bulunmuştur.
+\ekran{depo_graf_b.png}{AlgoVision'ın kendi kaynak kodunun bağımlılık grafiği}{fig:oz}
+
+\subsubsection{Teknik Danışman}
+Bir bulgu seçilip \emph{AI ile Açıkla} düğmesine basıldığında danışman, bulgunun kanıtını kullanarak sorunu ve çözümü açıklar. Sohbet geçmişi saklanır ve sonraki sorulara bağlam olarak eklenir. İnternet veya anahtar yoksa çevrimdışı açıklama gösterilir.
+\ekran{danisman.png}{Teknik danışmanın bir bulguyu açıklaması}{fig:danisman}
+
+\subsubsection{Raporlama ve Simülasyon Kaydı Formları}
+Kayıtlı simülasyonlar listelenir, raporu önizlenir ve dışa aktarılır. \emph{Kaydı Yeniden Aç}, simülasyonu saklanan adımlarıyla yeniden oynatır.
+\ekran{raporlama.png}{Raporlama ekranı ve rapor önizlemesi}{fig:raporlama}
+\ekran[.8\linewidth]{yeniden_oynat.png}{Simülasyon kaydı formu}{fig:tekrar}
+
+\subsection{Veritabanı Tasarımı (ER Diyagramı)}
+Veritabanı SQLite üzerinde 15 tablodan oluşur ve EF Core Code-First ile tanımlanmıştır. Her tabloda \kod{Id} birincil anahtarı ve \kod{CreatedAt} alanı vardır. Şekil~\ref{fig:er}'de yalnızca belirleyici alanlar gösterilmiştir.
+
+Kullanıcı silindiğinde ona ait kayıtlar da silinir (\emph{cascade}). Kullanılmakta olan bir algoritmanın silinmesi engellenir (\emph{restrict}). Veri kümesi silinirse simülasyon kaydı korunur ve bağlantı boşaltılır (\emph{set null}).
+
+\afterpage{\begin{landscape}
+\begin{figure}[H]\centering\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}
+\node[tablo](us)at(0,0){\textbf{Users}\nodepart{two}PK Id\\UQ Username\\UQ Email\\PasswordHash};
+\node[tablo](sd)at(-5.2,2.7){\textbf{SavedDatasets}\nodepart{two}PK Id\\FK UserId\\Name, Data\\ElementCount};
+\node[tablo](si)at(-5.2,-.8){\textbf{Simulations}\nodepart{two}PK Id\\FK UserId\\FK AlgorithmId\\FK DatasetId (boş olabilir)\\Status};
+\node[tablo](al)at(-5.2,-4.6){\textbf{Algorithms}\nodepart{two}PK Id\\FK CategoryId\\Name, Type\\Best / Average / WorstCase};
+\node[tablo](ca)at(-10.6,-4.6){\textbf{AlgorithmCategories}\nodepart{two}PK Id\\Name, Description};
+\node[tablo](st)at(-10.6,.9){\textbf{SimulationSteps}\nodepart{two}PK Id\\FK SimulationId\\StepNumber\\StateData};
+\node[tablo](pr)at(-10.6,-1.9){\textbf{PerformanceResults}\nodepart{two}PK Id\\FK SimulationId\\ExecutionTimeMs\\Comparisons, Swaps};
+\node[tablo](co)at(5.2,3.2){\textbf{AIConversations}\nodepart{two}PK Id\\FK UserId\\Title, ContextType};
+\node[tablo](ms)at(10.6,3.2){\textbf{AIConversationMessages}\nodepart{two}PK Id\\FK ConversationId\\Role, Content};
+\node[tablo](id)at(5.2,.7){\textbf{IdeaSessions}\nodepart{two}PK Id\\FK UserId\\Title, ProblemStatement};
+\node[tablo](de)at(10.6,.7){\textbf{DesignOptions}\nodepart{two}PK Id\\FK IdeaSessionId\\ArchitectureStyle};
+\node[tablo](pj)at(5.2,-2){\textbf{Projects}\nodepart{two}PK Id\\FK UserId\\Name, SourceType\\SourceLocation};
+\node[tablo](ra)at(10.6,-2){\textbf{RepositoryAnalyses}\nodepart{two}PK Id\\FK ProjectId\\TotalFiles, TotalLines\\QualityScore};
+\node[tablo](fi)at(10.6,-5.4){\textbf{Findings}\nodepart{two}PK Id\\FK AnalysisId\\RuleId, Severity\\FilePath, StartLine\\Evidence};
+\node[tablo](re)at(5.2,-5.4){\textbf{Recommendations}\nodepart{two}PK Id\\FK AnalysisId\\FK FindingId (boş olabilir)\\Title, Rationale};
+\bag{us}{sd}{1}{N}\bag{us}{si}{1}{N}\bag{us}{co}{1}{N}\bag{us}{id}{1}{N}\bag{us}{pj}{1}{N}
+\bag{ca}{al}{1}{N}\bag{al}{si}{1}{N}\bag{sd}{si}{0..1}{N}\bag{si}{st}{1}{N}\bag{si}{pr}{1}{0..1}
+\bag{co}{ms}{1}{N}\bag{id}{de}{1}{N}\bag{pj}{ra}{1}{N}\bag{ra}{fi}{1}{N}\bag{ra}{re}{1}{N}\bag{fi}{re}{0..1}{N}
+\end{tikzpicture}}
+\caption{Veritabanı ER diyagramı}\label{fig:er}\end{figure}
+\end{landscape}}
+
+
+\subsection{Çıktılar ve Raporlar}
+\begin{tabularx}{\linewidth}{@{}Ylll@{}}\toprule
+\textbf{Rapor} & \textbf{PDF} & \textbf{CSV} & \textbf{HTML}\\\midrule
+Simülasyon raporu (tüm adımlar) & Var & Var & --\\
+Benchmark raporu & Var & Var & --\\
+Depo analizi raporu (skor, bulgular, öneriler) & Var & Var & Var\\
+Fikir ve mimari taslağı & -- & -- & Var\\\bottomrule
+\end{tabularx}
+
+Şekil~\ref{fig:pdf}'teki sayfalar uygulamanın ürettiği gerçek PDF dosyalarından alınmıştır. Altlarındaki kırmızı yazı, geliştirmede kullanılan DevExpress deneme sürümünün notudur.
+\begin{figure}[H]\centering\fbox{\includegraphics[width=.47\linewidth]{simulasyon_raporu.pdf}}\hfill\fbox{\includegraphics[width=.47\linewidth]{depo_raporu_a.pdf}}\caption{PDF çıktıları: simülasyon raporu (solda) ve depo analizi raporu (sağda)}\label{fig:pdf}\end{figure}
+
+\subsection{Testler}
+Projede 63 .NET testi ve 32 Python testi olmak üzere 95 otomatik test vardır; tümü başarılıdır.
+
+\begin{tabularx}{\linewidth}{@{}lrY@{}}\toprule
+\textbf{Test projesi} & \textbf{Sayı} & \textbf{Doğrulanan davranış}\\\midrule
+Algorithms.Tests & 24 & Boş, tek elemanlı, tekrarlı ve ters dizilerde doğru sıralama; ağaç ve graf sonuçları\\
+Engine.Tests & 6 & Geri almanın önceki durumu birebir getirmesi; ölçülen işlem sayısının teorik büyümeyi izlemesi\\
+Business.Tests & 23 & Parola doğrulama, veritabanı işlemleri, AI bağlantı hatalarında çevrimdışı yanıta geçiş\\
+Analysis.Tests & 10 & Kaynak güvenliği, bulgu kuralları, servisin otomatik başlaması, rapor çıktıları\\
+PolyMetric (pytest) & 32 & McCabe, Halstead ve bağımlılık çözümleme\\\bottomrule
+\end{tabularx}
+
+Birim testlerin yanında giriş, kayıt, simülasyon, benchmark, analiz, danışman ve raporlama akışı gerçek pencereler üzerinde baştan sona çalıştırılmıştır. McCabe değerleri iki fonksiyonda (19 ve 23) elle sayılarak da doğrulanmıştır.
+
+% ===================== 4 =====================
+\bolum{PROJEDE ÖNGÖRÜLEN EKSİKLİKLER}
+\subsection{Planlanan Fakat Tamamlanamayan Kısımlar}
+\begin{itemize}
+\item \textbf{Son kullanıcı testi:} Uygulama henüz proje dışından kullanıcılarla sistemli biçimde denenmemiştir.
+\item \textbf{Veritabanı sürümleme:} Tablolar ilk açılışta oluşturulur. EF Core Migrations kullanılmadığı için şema değişikliği eski veritabanlarına otomatik uygulanmaz.
+\item \textbf{Yerel çözümleyicinin doğruluğu:} PolyMetric kurulu değilse kullanılan yedek çözümleyici AST yerine metin örüntülerine dayanır; sonuçları yaklaşıktır.
+\end{itemize}
+\subsection{Projeyi Zenginleştirebilecek Modüller}
+\begin{itemize}
+\item Aynı deponun iki sürümünü karşılaştırıp kalitenin zamanla değişimini gösteren ekran.
+\item Özel GitHub depoları için güvenli oturum açma.
+\item Öğretmenin sınıf oluşturup ödev verebildiği bir eğitim modülü ve kullanıcı rolleri.
+\item Go ve Rust gibi yeni diller ile kullanıcının kendi analiz kuralını tanımlayabilmesi.
+\item Kırmızı-siyah ağaç, A* ve dinamik programlama gibi yeni algoritmalar.
+\end{itemize}
+
+% ===================== 5 =====================
+\bolum{PROJE TESLİM}
+Kaynak kod \url{https://github.com/SSD127/AlgoVision} adresindedir. Uygulama 64 bit Windows üzerinde çalışır.
+
+% TODO: Setup (.exe) hazir olunca kurulum sihirbazinin ekran goruntuleri bu alt bolume eklenecek.
+\subsection{Setup ile Kurulum}
+\fbox{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule}{\textbf{[TAMAMLANACAK]} Kurulum dosyası (setup .exe) hazırlandığında adımları ekran görüntüleriyle burada anlatılacaktır.}}
+
+\subsection{Kaynak Koddan Kurulum}
+Gerekenler: .NET 9 SDK, DevExpress WinForms 26.1 (lisans veya deneme sürümü) ve Python.
+\begin{enumerate}
+\item Depoyu indirin ve klasörüne geçin:
+\begin{Verbatim}[fontsize=\footnotesize,frame=single]
+git clone https://github.com/SSD127/AlgoVision.git
+cd AlgoVision
+\end{Verbatim}
+\item Analiz servisinin Python ortamını kurun (bir kez, internet gerekir):
+\begin{Verbatim}[fontsize=\footnotesize,frame=single]
+powershell -ExecutionPolicy Bypass -File services/PolyMetric/setup.ps1
+\end{Verbatim}
+\item Uygulamayı başlatın:
+\begin{Verbatim}[fontsize=\footnotesize,frame=single]
+dotnet run --project src/AlgoVision.UI
+\end{Verbatim}
+\item Açılan giriş formunda (Şekil~\ref{fig:giris}) \emph{Hesap Oluştur} ile kayıt olun. Veritabanı ilk açılışta kendiliğinden oluşur.
+\item Ana panelde (Şekil~\ref{fig:panel}) \emph{PolyMetric Servisi: Bağlı} yazısını doğrulayın.
+\item İsteğe bağlı olarak danışman için \kod{GEMINI\_API\_KEY} veya \kod{OPENAI\_API\_KEY} ortam değişkenini tanımlayın.
+\end{enumerate}
+
+% ===================== 6 =====================
+\bolum{SONUÇ}
+\subsection{Genel Değerlendirme}
+AlgoVision, algoritma öğrenimi ile gerçek kod analizini aynı uygulamada birleştirmiştir.
+
+\textbf{Artıları.} Bulgular dosya, satır ve ölçüm değeriyle kanıtlanır. Analiz için kodun çalıştırılması gerekmez. İnternet olmadan da kullanılabilir. Simülasyonlar geri alınabilir ve ölçümler teoriyle karşılaştırılır. Katmanlı yapı, modüllerin birbirinden bağımsız test edilmesini sağlar.
+
+\textbf{Eksileri.} Uygulama yalnızca Windows'ta çalışır ve ticari bir arayüz kütüphanesine bağlıdır. Tam doğruluktaki analiz için Python ortamı gerekir. Statik analiz, kodun çalışma anındaki davranışını göremez; bu nedenle bulgular kesin hüküm değil, incelenmesi gereken adaylardır.
+
+\textbf{Neden tercih edilmeli?} Algoritma görselleştirme araçları gerçek koda, kod analiz araçları ise öğrenmeye odaklanmaz. AlgoVision ölçümü, açıklamayı ve tasarım önerisini tek yerde sunar.
+
+\subsection{Projenin Kattıkları}
+Bu projede kalıtım, çok biçimlilik ve arayüz kavramları gerçek bir ihtiyaca uygulanmıştır: 21 algoritmanın tek motorla çalışması bu sayede mümkün olmuştur. Katmanlı mimari, bağımlılık enjeksiyonu, EF Core ile veritabanı tasarımı, farklı dilde yazılmış bir servisle haberleşme ve otomatik test yazımı konularında deneyim kazanılmıştır. Uygulamanın kendi kodunu analiz etmesi, ölçülebilir kalite kavramını somutlaştırmıştır.
+
+% ===================== 7 =====================
+\bolum{KAYNAKLAR}
+\begin{enumerate}[label={[\arabic*]},leftmargin=2.4em,itemsep=4pt]\raggedright
+\item T. J. McCabe, “A Complexity Measure”, \emph{IEEE Transactions on Software Engineering}, SE-2(4), 1976.
+\item M. H. Halstead, \emph{Elements of Software Science}, Elsevier, 1977.
+\item T. H. Cormen, C. E. Leiserson, R. L. Rivest, C. Stein, \emph{Introduction to Algorithms}, MIT Press.
+\item E. Gamma, R. Helm, R. Johnson, J. Vlissides, \emph{Design Patterns}, Addison-Wesley, 1994.
+\item PolyMetric: Yapay Zeka Destekli Çok Dilli Yazılım Sistemlerinde Mimari Bağımlılık ve Karmaşıklık Analiz Sistemi (5 kişilik ekip projesi); AlgoVision deposunda \kod{services/PolyMetric} altında kullanılmıştır.
+\item Microsoft, .NET belgeleri: \url{https://learn.microsoft.com/dotnet/}
+\item Microsoft, Entity Framework Core belgeleri: \url{https://learn.microsoft.com/ef/core/}
+\item DevExpress, WinForms belgeleri: \url{https://docs.devexpress.com/WindowsForms/}
+\item Tree-sitter: \url{https://tree-sitter.github.io/tree-sitter/}
+\item FastAPI: \url{https://fastapi.tiangolo.com/}
+\item NetworkX: \url{https://networkx.org/}
+\item SQLite: \url{https://www.sqlite.org/docs.html}
+\item Markdig: \url{https://github.com/xoofx/markdig}
+\item Google, Gemini API belgeleri: \url{https://ai.google.dev/gemini-api/docs}
+\item OpenAI API belgeleri: \url{https://platform.openai.com/docs}
+\item Anthropic, Claude Code: geliştirme, test ve raporun hazırlanmasında yardımcı yapay zekâ aracı olarak kullanılmıştır. \url{https://claude.com/claude-code}
+\item AlgoVision kaynak kodu: \url{https://github.com/SSD127/AlgoVision}
+\end{enumerate}
+
+% ===================== EKLER =====================
+\clearpage\section*{EK-A\quad PROJE ÖNERİSİ DOKÜMANI}\addcontentsline{toc}{section}{EK-A\quad PROJE ÖNERİSİ DOKÜMANI}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\linewidth}{|>{\bfseries\raggedright\arraybackslash}p{4cm}|Y|}\hline
+Proje Adı & AlgoVision\\\hline
+Amaç / Vizyon & Algoritmaları görünür kılmak, proje fikirlerini mimariye dönüştürmek ve kaynak kodu kanıta dayalı ölçütlerle değerlendirmek\\\hline
+Sistemin Kullanıcıları & Öğrenci, eğitmen, yazılım geliştirici\\\hline
+İşlevsel İhtiyaçlar & Üyelik; algoritma kataloğu; adım adım simülasyon; benchmark; depo analizi; fikirden mimari üretimi; teknik danışman; PDF raporlar\\\hline
+İşlevsel Olmayan İhtiyaçlar & Parola ve anahtar güvenliği; kodun çalıştırılmaması; çevrimdışı çalışabilme; anlaşılır hata iletileri\\\hline
+İsteğe Bağlı Özellikler & AI ile bulgu açıklama; CSV ve HTML çıktı; veri kümesi saklama; simülasyon kaydını yeniden oynatma\\\hline
+Kullanıcı Arabirimi Öncelikleri & Tek pencerede sol menü ile gezinme; koyu tema; Türkçe arayüz; bulgudan tek tıkla açıklama\\\hline
+Raporlar & Simülasyon, benchmark, depo analizi ve fikir raporu\\\hline
+Kullanılacak Teknolojiler & C\#, .NET 9, WinForms, DevExpress, EF Core, SQLite, Python, FastAPI, Tree-sitter\\\hline
+Kullanılacak Araçlar & Visual Studio, .NET SDK, Git ve GitHub, xUnit, pytest\\\hline
+\end{tabularx}
+
+\clearpage
+\section*{EK-B\quad PROJE MALİYET KESTİRİM DOKÜMANI}\addcontentsline{toc}{section}{EK-B\quad PROJE MALİYET KESTİRİM DOKÜMANI}
+\textbf{Proje adı:} AlgoVision
+\renewcommand{\arraystretch}{1.12}
+
+\begin{tabularx}{\linewidth}{|Y|c|c|c|}\hline
+\textbf{Ölçüm Parametresi} & \textbf{Sayı} & \textbf{Ağırlık Faktörü} & \textbf{Toplam}\\\hline
+Kullanıcı Girdi Sayısı & 12 & 3 & 36\\\hline
+Kullanıcı Çıktı Sayısı & 8 & 4 & 32\\\hline
+Kullanıcı Sorgu Sayısı & 8 & 3 & 24\\\hline
+Veri Tabanındaki Tablo Sayısı & 15 & 7 & 105\\\hline
+Arayüz Sayısı & 16 & 5 & 80\\\hline
+\multicolumn{3}{|r|}{\textbf{Ana İşlev Nokta Sayısı (AİN Değeri)}} & \textbf{277}\\\hline
+\end{tabularx}
+
+{\small Girdiler: giriş, kayıt, profil, parola, algoritma, kategori, veri kümesi, simülasyon, benchmark, fikir, analiz kaynağı, danışman sorusu. Çıktılar: Bölüm 3.3'teki sekiz dosya. Sorgular: algoritma, kategori, veri kümesi, simülasyon, depo analizi, fikir ve sohbet listeleri ile panel özeti. Arayüzler: 8 form ve 8 modül ekranı.}
+
+\begin{tabularx}{\linewidth}{|Y|c|}\hline
+\textbf{Teknik Karmaşıklık Sorusu} & \textbf{Puan}\\\hline
+1. Uygulama, güvenilir yedekleme ve kurtarma gerektiriyor mu? & 2\\\hline
+2. Veri iletişimi gerekiyor mu? & 3\\\hline
+3. Dağıtık işlem işlevleri var mı? & 2\\\hline
+4. Performans kritik mi? & 3\\\hline
+5. Sistem mevcut ve ağır yükü olan bir işletim ortamında mı çalışacak? & 1\\\hline
+6. Sistem, çevrim içi veri girişi gerektiriyor mu? & 4\\\hline
+7. Çevrim içi veri girişi, bir ara işlem için birden çok ekran gerektiriyor mu? & 3\\\hline
+8. Ana kütükler çevrim-içi olarak mı günleniyor? & 4\\\hline
+9. Girdiler, çıktılar, kütükler ya da sorgular karmaşık mı? & 3\\\hline
+10. İçsel işlemler karmaşık mı? & 5\\\hline
+11. Tasarlanacak kod, yeniden kullanılabilir mi olacak? & 4\\\hline
+12. Dönüştürme ve kurulum, tasarımda dikkate alınacak mı? & 2\\\hline
+13. Sistem birden çok yerde yerleşik farklı kurumlar için mi geliştiriliyor? & 2\\\hline
+14. Tasarlanan uygulama, kolay kullanılabilir ve kullanıcı tarafından kolayca değiştirilebilir mi olacak? & 4\\\hline
+\multicolumn{1}{|r|}{\textbf{Toplam (TKF)}} & \textbf{42}\\\hline
+\end{tabularx}
+
+{\footnotesize 0: Hiçbir etkisi yok, 1: Çok az etkisi var, 2: Etkisi var, 3: Ortalama etkisi var, 4: Önemli etkisi var, 5: Mutlaka olmalı, kaçınılamaz}
+
+\begin{align*}
+\text{İN} &= \text{AİN}\times(0{,}65 + 0{,}01\times\text{TKF}) = 277\times 1{,}07 = 296{,}39\\
+\text{Satır Sayısı} &= \text{İN}\times 30 \approx 8892
+\end{align*}
+Şablonda formül $0{,}65\times 0{,}01\times\text{TKF}$ biçiminde yazılmıştır; bu biçimiyle sonuç İN $= 75{,}62$ ve yaklaşık 2269 satırdır. Burada işlev noktası yönteminin standart biçimi olan $0{,}65 + 0{,}01\times\text{TKF}$ kullanılmıştır. C\# kaynak kodu gerçekte yaklaşık 10\,800 satırdır; kestirim bunun yaklaşık \%18 altındadır.
+\end{document}
