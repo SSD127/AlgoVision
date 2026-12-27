@@ -30,8 +30,29 @@ public class BusinessTests
 
     private static void CleanupDb(AlgoVisionDbContext ctx, string dbFile)
     {
+        // Tüm bağlantıları explicit kapatmak için Database connection'u kapat
+        ctx.Database.CloseConnection();
         ctx.Dispose();
-        if (File.Exists(dbFile)) File.Delete(dbFile);
+
+        // SQLite connection ve WAL files'ı release etmek için biraz zaman ver
+        System.Threading.Thread.Sleep(200);
+
+        // Veritabanı file'ı ve ilişkili WAL/SHM files'ları sil
+        try
+        {
+            if (File.Exists(dbFile)) File.Delete(dbFile);
+
+            var walFile = $"{dbFile}-wal";
+            if (File.Exists(walFile)) File.Delete(walFile);
+
+            var shmFile = $"{dbFile}-shm";
+            if (File.Exists(shmFile)) File.Delete(shmFile);
+        }
+        catch (IOException)
+        {
+            // Dosya başka bir process tarafından kullanılıyorsa, silemeyebiliriz.
+            // Temp klasöründe olduğu için sistem temizliği sırasında silinecektir.
+        }
     }
 
     [Fact]
