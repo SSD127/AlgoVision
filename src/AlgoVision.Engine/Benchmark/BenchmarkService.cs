@@ -1,6 +1,7 @@
 using AlgoVision.Algorithms.Abstractions;
 using AlgoVision.Core.DTOs;
 using AlgoVision.Core.Enums;
+using AlgoVision.Engine.Complexity;
 
 namespace AlgoVision.Engine.Benchmark;
 
@@ -31,7 +32,7 @@ public static class MemoryAnalyzer
             AlgorithmType.MergeSort => (long)size * sizeof(int),
             AlgorithmType.QuickSort => (long)Math.Max(1, Math.Ceiling(Math.Log2(Math.Max(2, size)))) * 32,
             AlgorithmType.FloydWarshall => (long)size * size * sizeof(double),
-            AlgorithmType.BinarySearchTree or AlgorithmType.BstInorderTraversal or AlgorithmType.BstPreorderTraversal or AlgorithmType.BstPostorderTraversal => size * 32L,
+            AlgorithmType.BinarySearchTree or AlgorithmType.BstInorderTraversal or AlgorithmType.BstPreorderTraversal or AlgorithmType.BstPostorderTraversal or AlgorithmType.BstSearch or AlgorithmType.BstDelete => size * 32L,
             AlgorithmType.BreadthFirstSearch or AlgorithmType.DepthFirstSearch or AlgorithmType.Dijkstra or AlgorithmType.BellmanFord or AlgorithmType.Prim or AlgorithmType.Kruskal => size * 48L,
             _ => 64L
         };
@@ -41,6 +42,7 @@ public static class MemoryAnalyzer
 public class BenchmarkService
 {
     private readonly Random _rng = new(42);
+    private readonly ComplexityAnalyzer _complexity = new();
 
     public int[] GenerateDataset(int size, DatasetDistribution distribution)
     {
@@ -129,7 +131,8 @@ public class BenchmarkService
                     swaps,
                     ops,
                     memory,
-                    algo.AverageCaseComplexity));
+                    algo.AverageCaseComplexity,
+                    Math.Round(_complexity.ComputeTheoreticalOperations(type, size), 1)));
             }
         }
 

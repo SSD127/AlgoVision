@@ -105,22 +105,27 @@ public class BinarySearchTreeAlgorithm : AlgorithmBase
         foreach (var val in values)
         {
             var cur = Root;
+            bool duplicate = false;
             while (cur != null)
             {
                 comparisons++;
                 steps.Add(new SimulationStep(stepNum++, StepOperationType.Compare, new[] { cur.Value, val },
                     SerializeTreeState(Root, new List<int>(), cur.Value),
-                    $"{val} değeri düğüm {cur.Value} ile karşılaştırılıyor ({(val < cur.Value ? "sola" : "sağa")}).",
+                    $"{val} değeri düğüm {cur.Value} ile karşılaştırılıyor ({(val == cur.Value ? "zaten var" : val < cur.Value ? "sola" : "sağa")}).",
                     new MetricsSnapshot(comparisons, 0, ops + comparisons, 0), "Tree"));
-                if (val == cur.Value) break;
+                if (val == cur.Value)
+                {
+                    duplicate = true;
+                    break;
+                }
                 cur = val < cur.Value ? cur.Left : cur.Right;
             }
 
             Insert(val);
-            ops++;
-            steps.Add(new SimulationStep(stepNum++, StepOperationType.InsertNode, new[] { val },
+            if (!duplicate) ops++;
+            steps.Add(new SimulationStep(stepNum++, duplicate ? StepOperationType.Highlight : StepOperationType.InsertNode, new[] { val },
                 SerializeTreeState(Root, Traverse(Root, "Inorder"), val),
-                $"{val} değeri BST yapısına eklendi.",
+                duplicate ? $"{val} ağaçta zaten var, tekrar eklenmedi." : $"{val} değeri BST yapısına eklendi.",
                 new MetricsSnapshot(comparisons, 0, ops + comparisons, 0), "Tree"));
         }
 
@@ -147,6 +152,19 @@ public class BinarySearchTreeAlgorithm : AlgorithmBase
 public abstract class BstTraversalAlgorithmBase : BinarySearchTreeAlgorithm
 {
     protected abstract string TraversalMode { get; }
+
+    public override MetricsSnapshot Benchmark(object input)
+    {
+        // The tree is built outside the measurement: only the traversal is timed.
+        var values = ExtractTreeInput(input, TraversalMode).Values;
+        var bst = new BinarySearchTreeAlgorithm();
+        foreach (var v in values) bst.Insert(v);
+
+        var sw = Stopwatch.StartNew();
+        var order = Traverse(bst.Root, TraversalMode);
+        sw.Stop();
+        return new MetricsSnapshot(0, 0, order.Count, sw.Elapsed.TotalMilliseconds, values.Length * 32L);
+    }
 
     public override IReadOnlyList<SimulationStep> GenerateSteps(object input)
     {

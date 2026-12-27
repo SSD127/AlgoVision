@@ -49,7 +49,7 @@ public class DashboardControl : XtraUserControl
         _tileBar.AllowDrag = false;
         _tileBar.Groups.Add(_tileGroup);
 
-        AddTile("Algorithm Lab", "19 Algoritma & Görselleştirme", Color.FromArgb(99, 102, 241), "Simulation");
+        AddTile("Algorithm Lab", "21 Algoritma & Görselleştirme", Color.FromArgb(99, 102, 241), "Simulation");
         AddTile("Idea-to-Architecture", "Fikirden Mimariye & UML", Color.FromArgb(16, 185, 129), "Idea");
         AddTile("Repository Intelligence", "AST, Metrik & SOLID Analizi", Color.FromArgb(59, 130, 246), "Repository");
         AddTile("Engineering Advisor", "Kanıta Dayalı Teknik Danışman", Color.FromArgb(245, 158, 11), "Advisor");

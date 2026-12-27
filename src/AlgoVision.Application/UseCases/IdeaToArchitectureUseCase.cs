@@ -49,6 +49,9 @@ public class IdeaToArchitectureUseCase
     public Task<IReadOnlyList<IdeaSession>> GetHistoryAsync(int userId) =>
         _manager.GetUserIdeaSessionsAsync(userId);
 
-    public Task<IReadOnlyList<DesignOptionDto>> GetOptionsAsync(int sessionId) =>
-        _manager.GetOptionsForSessionAsync(sessionId);
+    public Task<IdeaAnalysisResultDto> OpenAsync(int userId, int sessionId) =>
+        _manager.LoadIdeaSessionAsync(userId, sessionId);
+
+    public Task DeleteAsync(int userId, int sessionId) =>
+        _manager.DeleteIdeaSessionAsync(userId, sessionId);
 }

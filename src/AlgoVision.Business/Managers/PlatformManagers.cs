@@ -1,9 +1,11 @@
 using System.Text.Json;
+using AlgoVision.Analysis.Contracts.Models;
 using AlgoVision.Analysis.Contracts.Responses;
 using AlgoVision.Business.Mappers;
 using AlgoVision.Core.DTOs;
 using AlgoVision.Core.Entities;
 using AlgoVision.Core.Enums;
+using AlgoVision.Core.Exceptions;
 using AlgoVision.Core.Interfaces;
 
 namespace AlgoVision.Business.Managers;
@@ -78,10 +80,41 @@ public class ProjectAnalysisManager
         return projects.Select(p => (p, analyses.GetValueOrDefault(p.Id))).ToList();
     }
 
-    public async Task<IReadOnlyList<FindingDto>> GetFindingsForAnalysisAsync(int analysisId)
+    /// <summary>Rebuilds a stored analysis so it can be shown and exported like a fresh one.</summary>
+    public async Task<(Project Project, AnalysisResponse Analysis, List<FindingDto> Findings)> LoadLatestAnalysisAsync(int userId, int projectId)
     {
-        var findings = await _uow.Findings.FindAsync(f => f.AnalysisId == analysisId);
-        return findings.Select(EntityMappers.ToDto).ToList();
+        var project = await GetOwnedProjectAsync(userId, projectId);
+        var stored = (await _uow.RepositoryAnalyses.FindAsync(a => a.ProjectId == projectId))
+                     .OrderByDescending(a => a.Id)
+                     .FirstOrDefault()
+                     ?? throw new EntityNotFoundException(nameof(RepositoryAnalysis), projectId);
+        var findings = (await _uow.Findings.FindAsync(f => f.AnalysisId == stored.Id)).OrderBy(f => f.Id).ToList();
+
+        var response = new AnalysisResponse
+        {
+            EngineVersion = stored.EngineVersion,
+            UsedRemotePolyMetric = stored.Status == AnalysisStatus.Completed,
+            LanguageInventory = JsonSerializer.Deserialize<List<LanguageInventoryItem>>(stored.SupportedLanguagesJson) ?? new(),
+            Metrics = JsonSerializer.Deserialize<CodeMetricsSummaryModel>(stored.MetricsSummaryJson) ?? new(),
+            DependencyGraph = JsonSerializer.Deserialize<DependencyGraphModel>(stored.DependencyGraphJson) ?? new(),
+            Findings = findings.Select(EntityMappers.ToContract).ToList(),
+            Warnings = (stored.SummaryNotes ?? string.Empty).Split(" | ", StringSplitOptions.RemoveEmptyEntries).ToList()
+        };
+        return (project, response, findings.Select(EntityMappers.ToDto).ToList());
+    }
+
+    public async Task DeleteProjectAsync(int userId, int projectId)
+    {
+        _uow.Projects.Remove(await GetOwnedProjectAsync(userId, projectId));
+        await _uow.SaveChangesAsync();
+    }
+
+    private async Task<Project> GetOwnedProjectAsync(int userId, int projectId)
+    {
+        var project = await _uow.Projects.GetByIdAsync(projectId);
+        return project != null && project.UserId == userId
+            ? project
+            : throw new EntityNotFoundException(nameof(Project), projectId);
     }
 }
 
@@ -148,9 +181,35 @@ public class IdeaSessionManager
         .OrderByDescending(i => i.CreatedAt)
         .ToList();
 
-    public async Task<IReadOnlyList<DesignOptionDto>> GetOptionsForSessionAsync(int sessionId)
+    public async Task<IdeaAnalysisResultDto> LoadIdeaSessionAsync(int userId, int sessionId)
     {
-        var opts = await _uow.DesignOptions.FindAsync(o => o.IdeaSessionId == sessionId);
-        return opts.Select(EntityMappers.ToDto).ToList();
+        var session = await GetOwnedSessionAsync(userId, sessionId);
+        var options = await _uow.DesignOptions.FindAsync(o => o.IdeaSessionId == sessionId);
+        return new IdeaAnalysisResultDto
+        {
+            IdeaSessionId = session.Id,
+            Title = session.Title,
+            ProblemStatement = session.ProblemStatement,
+            FunctionalRequirements = JsonSerializer.Deserialize<List<string>>(session.FunctionalRequirementsJson) ?? new(),
+            NonFunctionalRequirements = JsonSerializer.Deserialize<List<string>>(session.NonFunctionalRequirementsJson) ?? new(),
+            AmbiguitiesAndQuestions = JsonSerializer.Deserialize<List<string>>(session.AmbiguitiesJson) ?? new(),
+            NeedsClarification = session.Status == "NeedsClarification",
+            Options = options.OrderBy(o => o.Id).Select(EntityMappers.ToDto).ToList(),
+            CreatedAt = session.CreatedAt
+        };
+    }
+
+    public async Task DeleteIdeaSessionAsync(int userId, int sessionId)
+    {
+        _uow.IdeaSessions.Remove(await GetOwnedSessionAsync(userId, sessionId));
+        await _uow.SaveChangesAsync();
+    }
+
+    private async Task<IdeaSession> GetOwnedSessionAsync(int userId, int sessionId)
+    {
+        var session = await _uow.IdeaSessions.GetByIdAsync(sessionId);
+        return session != null && session.UserId == userId
+            ? session
+            : throw new EntityNotFoundException(nameof(IdeaSession), sessionId);
     }
 }

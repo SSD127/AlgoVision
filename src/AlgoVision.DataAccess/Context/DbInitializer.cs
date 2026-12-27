@@ -55,6 +55,8 @@ public static class DbInitializer
             new(catTree, "BST Inorder Traversal", "Ağacı Sol → Kök → Sağ sırasıyla dolaşır.", "Inorder(n): Inorder(n.left); visit(n); Inorder(n.right)", "Ω(n)", "Θ(n)", "O(n)", "O(h)", AlgorithmType.BstInorderTraversal),
             new(catTree, "BST Preorder Traversal", "Ağacı Kök → Sol → Sağ sırasıyla dolaşır.", "Preorder(n): visit(n); Preorder(n.left); Preorder(n.right)", "Ω(n)", "Θ(n)", "O(n)", "O(h)", AlgorithmType.BstPreorderTraversal),
             new(catTree, "BST Postorder Traversal", "Ağacı Sol → Sağ → Kök sırasıyla dolaşır.", "Postorder(n): Postorder(n.left); Postorder(n.right); visit(n)", "Ω(n)", "Θ(n)", "O(n)", "O(h)", AlgorithmType.BstPostorderTraversal),
+            new(catTree, "BST Search", "Hedef değeri kökten başlayıp küçükse sola, büyükse sağa inerek arar.", "node=root; while node: if t==node.val return node; node = t<node.val ? left : right", "Ω(1)", "Θ(log n)", "O(n)", "O(1)", AlgorithmType.BstSearch),
+            new(catTree, "BST Delete", "Hedef düğümü yaprak, tek çocuklu ve iki çocuklu durumlara göre siler.", "node=Search(t); if two children: node.val=min(right).val, node=successor; replace node with its child", "Ω(1)", "Θ(log n)", "O(n)", "O(1)", AlgorithmType.BstDelete),
 
             new(catGraph, "BFS (Breadth-First Search)", "Kuyruk kullanarak grafı katman katman dolaşır.", "Q.enqueue(s); while Q: u=Q.dequeue(); visit neighbors", "Ω(V+E)", "Θ(V+E)", "O(V+E)", "O(V)", AlgorithmType.BreadthFirstSearch),
             new(catGraph, "DFS (Depth-First Search)", "Grafı derinlemesine özyinelemeli/yığın ile dolaşır.", "DFS(u): visited.add(u); for v in adj[u]: if !visited DFS(v)", "Ω(V+E)", "Θ(V+E)", "O(V+E)", "O(V)", AlgorithmType.DepthFirstSearch),

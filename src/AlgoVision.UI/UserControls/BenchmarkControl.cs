@@ -4,8 +4,10 @@ using AlgoVision.Core.Enums;
 using AlgoVision.Reporting.Services;
 using DevExpress.XtraCharts;
 using DevExpress.XtraEditors;
+using DevExpress.XtraEditors.Controls;
 using DevExpress.XtraGrid;
 using DevExpress.XtraGrid.Views.Grid;
+using DevExpress.XtraTab;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace AlgoVision.UI.UserControls;
@@ -17,6 +19,7 @@ public class BenchmarkControl : XtraUserControl
     private readonly ComboBoxEdit _cboDist = new();
     private readonly TextEdit _txtSizes = new();
     private readonly ChartControl _chart = new();
+    private readonly ChartControl _theoryChart = new();
     private readonly GridControl _grid = new();
     private readonly GridView _view = new();
     private readonly LabelControl _lblSummary = new();
@@ -84,7 +87,21 @@ public class BenchmarkControl : XtraUserControl
         _grid.MainView = _view;
         _view.OptionsBehavior.Editable = false;
 
-        split.Panel1.Controls.Add(_chart);
+        _theoryChart.Dock = DockStyle.Fill;
+        _theoryChart.Titles.Add(new ChartTitle { Text = "İşlem Sayısı: ölçülen (düz çizgi) ve teorik ortalama durum (kesikli çizgi)" });
+        _theoryChart.Titles.Add(new ChartTitle
+        {
+            Text = "Logaritmik eksende çizgiler paralelse ölçüm teorik büyümeyi izliyor; aradaki boşluk yalnızca sabit çarpandır.",
+            Font = new Font("Segoe UI", 9f)
+        });
+
+        var tabs = new XtraTabControl { Dock = DockStyle.Fill };
+        var tabTime = new XtraTabPage { Text = "Deneysel Süre" };
+        var tabTheory = new XtraTabPage { Text = "Teorik ve Deneysel İşlem Sayısı" };
+        tabTime.Controls.Add(_chart);
+        tabTheory.Controls.Add(_theoryChart);
+        tabs.TabPages.AddRange(new[] { tabTime, tabTheory });
+        split.Panel1.Controls.Add(tabs);
         split.Panel2.Controls.Add(_grid);
 
         Controls.Add(split);
@@ -94,7 +111,7 @@ public class BenchmarkControl : XtraUserControl
 
     private async Task RunBenchmarkAsync()
     {
-        var selected = _clbAlgos.CheckedItems.Cast<AlgorithmType>().ToList();
+        var selected = _clbAlgos.CheckedItems.Cast<CheckedListBoxItem>().Select(i => (AlgorithmType)i.Value).ToList();
         if (selected.Count == 0)
         {
             XtraMessageBox.Show("En az bir algoritma seçin.", "Benchmark", MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -139,6 +156,45 @@ public class BenchmarkControl : XtraUserControl
                 s.Points.Add(new SeriesPoint(pt.DataSize, pt.ElapsedMilliseconds));
             }
             _chart.Series.Add(s);
+        }
+
+        RenderTheoryChart();
+    }
+
+    private void RenderTheoryChart()
+    {
+        _theoryChart.Series.Clear();
+        var palette = new[]
+        {
+            Color.FromArgb(96, 165, 250), Color.FromArgb(251, 146, 60), Color.FromArgb(52, 211, 153), Color.FromArgb(244, 114, 182),
+            Color.FromArgb(250, 204, 21), Color.FromArgb(167, 139, 250), Color.FromArgb(248, 113, 113), Color.FromArgb(45, 212, 191)
+        };
+
+        int index = 0;
+        foreach (var group in _lastResults.GroupBy(r => r.AlgorithmName))
+        {
+            var color = palette[index++ % palette.Length];
+            var points = group.OrderBy(x => x.DataSize).ToList();
+            AddLine($"{group.Key} (ölçülen)", color, DashStyle.Solid, points.Select(p => (p.DataSize, (double)p.Operations)));
+            AddLine($"{group.Key} ({points[0].TheoreticalComplexity})", color, DashStyle.Dash, points.Select(p => (p.DataSize, p.TheoreticalOperations)));
+        }
+
+        if (_theoryChart.Diagram is XYDiagram diagram)
+        {
+            diagram.AxisX.Logarithmic = diagram.AxisY.Logarithmic = true;
+            diagram.AxisX.Title.Text = "Veri boyutu (N)";
+            diagram.AxisY.Title.Text = "İşlem sayısı";
+            diagram.AxisX.Title.Visibility = diagram.AxisY.Title.Visibility = DevExpress.Utils.DefaultBoolean.True;
+        }
+
+        void AddLine(string name, Color color, DashStyle dash, IEnumerable<(int N, double Ops)> points)
+        {
+            var series = new Series(name, ViewType.Line) { ArgumentScaleType = ScaleType.Numerical };
+            foreach (var (n, ops) in points) series.Points.Add(new SeriesPoint(n, Math.Max(1, ops)));
+            var view = (LineSeriesView)series.View;
+            view.Color = color;
+            view.LineStyle.DashStyle = dash;
+            _theoryChart.Series.Add(series);
         }
     }
 

@@ -99,6 +99,54 @@ public class AlgorithmsTests
         Assert.Equal(50, lastPost.TraversalOrder[lastPost.TraversalOrder.Count - 1]);
     }
 
+    [Theory]
+    [InlineData(40, true)]
+    [InlineData(99, false)]
+    public void BstSearch_FindsOnlyExistingValues(int target, bool exists)
+    {
+        var input = new TreeInput(new[] { 50, 30, 70, 20, 40 }, Target: target);
+        var steps = new BstSearchAlgorithm().GenerateSteps(input);
+        Assert.Equal(exists ? StepOperationType.Found : StepOperationType.NotFound, steps[^1].OperationType);
+        Assert.Equal(steps[^1].MetricsSnapshot.Comparisons, new BstSearchAlgorithm().Benchmark(input).Comparisons);
+    }
+
+    [Theory]
+    [InlineData(20)] // leaf
+    [InlineData(60)] // one child
+    [InlineData(30)] // two children, successor is the direct right child
+    [InlineData(50)] // root, successor is deeper and has a child
+    [InlineData(99)] // missing
+    public void BstDelete_RemovesOnlyTarget_AndKeepsTreeValid(int target)
+    {
+        var values = new[] { 50, 30, 80, 20, 40, 60, 90, 70 };
+        var input = new TreeInput(values, Target: target);
+        var steps = new BstDeleteAlgorithm().GenerateSteps(input);
+        var last = JsonSerializer.Deserialize<TreeVisualStateDto>(steps[^1].StateData)!;
+
+        // Walk the drawn links in order: this checks the structure, not just the set of values.
+        var nodes = last.Nodes.ToDictionary(n => n.Value);
+        var inorder = new List<int>();
+        void Walk(int? value)
+        {
+            if (value is not { } v) return;
+            Walk(nodes[v].LeftValue);
+            inorder.Add(v);
+            Walk(nodes[v].RightValue);
+        }
+        Walk(last.Nodes[0].Value);
+
+        Assert.Equal(values.Where(v => v != target).OrderBy(v => v), inorder);
+        Assert.Equal(steps[^1].MetricsSnapshot.Operations, new BstDeleteAlgorithm().Benchmark(input).Operations);
+    }
+
+    [Fact]
+    public void BstDelete_SingleNode_LeavesEmptyTree()
+    {
+        var steps = new BstDeleteAlgorithm().GenerateSteps(new TreeInput(new[] { 5 }, Target: 5));
+        Assert.Equal(StepOperationType.Complete, steps[^1].OperationType);
+        Assert.Empty(JsonSerializer.Deserialize<TreeVisualStateDto>(steps[^1].StateData)!.Nodes);
+    }
+
     [Fact]
     public void GraphAlgorithms_AllExecuteAndValidateNegativeCases()
     {

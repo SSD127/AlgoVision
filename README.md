@@ -3,7 +3,7 @@
 Birleşik Gereksinim, Ürün Vizyonu, Mimari ve Geliştirme Dokümanı (16 Aralık 2026) doğrultusunda sıfırdan yapılandırılmış modüler .NET 8 / DevExpress WinForms 26.1 + PolyMetric entegrasyon platformu.
 
 ## Modüller
-- **Algorithm Lab:** 19 algoritma (6 sıralama, 2 arama, 4 BST/dolaşma, 7 graf), adım adım ileri/geri (snapshot undo) simülasyon, izole benchmark ve teorik/deneysel karşılaştırma.
+- **Algorithm Lab:** 21 algoritma (6 sıralama, 2 arama, 6 BST ekleme/arama/silme/dolaşma, 7 graf), adım adım ileri/geri (snapshot undo) simülasyon, izole benchmark ve teorik/deneysel karşılaştırma.
 - **Idea-to-Architecture:** Doğal dildeki proje fikrinden gereksinim ve belirsizlik çıkarımı, gerekçeli algoritma/veri yapısı/desen önerileri, çoklu mimari alternatifleri, API taslağı ve Mermaid UML diyagramları.
 - **Repository Intelligence:** Public GitHub deposu, ZIP veya yerel klasör üzerinden güvenli statik analiz; dil envanteri, McCabe/Halstead metrikleri, döngüsel bağımlılık grafiği (`DiagramControl`), SOLID/desen/güvenlik bulguları (ayrı Severity & Confidence).
 - **Engineering Advisor:** Kanıta dayalı etkileşimli AI danışmanı (Gemini / OpenAI / Çevrimdışı yedek motor).

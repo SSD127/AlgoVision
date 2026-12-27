@@ -2,6 +2,7 @@ using AlgoVision.Application.Commands;
 using AlgoVision.Application.UseCases;
 using AlgoVision.Core.DTOs;
 using AlgoVision.Reporting.Services;
+using AlgoVision.UI.Forms;
 using DevExpress.XtraEditors;
 using DevExpress.XtraGrid;
 using DevExpress.XtraGrid.Views.Grid;
@@ -63,7 +64,10 @@ public class IdeaToArchitectureControl : XtraUserControl
         var btnExportHtml = new SimpleButton { Text = "HTML Taslak Aktar", Location = new Point(675, 126), Size = new Size(185, 32) };
         btnExportHtml.Click += (_, _) => ExportHtml();
 
-        topInput.Controls.AddRange(new Control[] { _txtTitle, _memoIdea, _memoClarifications, btnAnalyze, btnAskAdvisor, btnExportHtml });
+        var btnHistory = new SimpleButton { Text = "Geçmiş", Location = new Point(870, 42), Size = new Size(110, 36) };
+        btnHistory.Click += async (_, _) => await OpenHistoryAsync();
+
+        topInput.Controls.AddRange(new Control[] { _txtTitle, _memoIdea, _memoClarifications, btnAnalyze, btnAskAdvisor, btnExportHtml, btnHistory });
 
         var tabs = new XtraTabControl { Dock = DockStyle.Fill };
 
@@ -110,23 +114,59 @@ public class IdeaToArchitectureControl : XtraUserControl
                 _memoIdea.Text,
                 _memoClarifications.Text));
 
-            _currentResult = result;
-            _memoRequirements.Text =
-                "=== Fonksiyonel Gereksinimler ===\r\n" + string.Join("\r\n", result.FunctionalRequirements) +
-                "\r\n\r\n=== Fonksiyonel Olmayan Gereksinimler ===\r\n" + string.Join("\r\n", result.NonFunctionalRequirements) +
-                "\r\n\r\n=== Belirsizlikler & Açıklayıcı Sorular ===\r\n" + string.Join("\r\n", result.AmbiguitiesAndQuestions);
-
-            _gridOptions.DataSource = result.Options;
-            _viewOptions.PopulateColumns();
-            foreach (var colName in new[] { "UmlClassMermaid", "UmlSequenceMermaid", "UmlComponentMermaid", "RecommendedAlgorithms", "RecommendedDataStructures", "RecommendedPatterns", "ApiDrafts", "Pros", "Cons", "Assumptions", "Risks", "RoadmapSteps" })
-            {
-                if (_viewOptions.Columns[colName] != null) _viewOptions.Columns[colName].Visible = false;
-            }
-            RenderSelectedOption();
+            ShowResult(result);
         }
         catch (Exception ex)
         {
             XtraMessageBox.Show(ex.Message, "Idea-to-Architecture", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+    }
+
+    private void ShowResult(IdeaAnalysisResultDto result)
+    {
+        _currentResult = result;
+        _memoRequirements.Text =
+            "=== Fonksiyonel Gereksinimler ===\r\n" + string.Join("\r\n", result.FunctionalRequirements) +
+            "\r\n\r\n=== Fonksiyonel Olmayan Gereksinimler ===\r\n" + string.Join("\r\n", result.NonFunctionalRequirements) +
+            "\r\n\r\n=== Belirsizlikler & Açıklayıcı Sorular ===\r\n" + string.Join("\r\n", result.AmbiguitiesAndQuestions);
+
+        _gridOptions.DataSource = result.Options;
+        _viewOptions.PopulateColumns();
+        foreach (var colName in new[] { "UmlClassMermaid", "UmlSequenceMermaid", "UmlComponentMermaid", "RecommendedAlgorithms", "RecommendedDataStructures", "RecommendedPatterns", "ApiDrafts", "Pros", "Cons", "Assumptions", "Risks", "RoadmapSteps" })
+        {
+            if (_viewOptions.Columns[colName] != null) _viewOptions.Columns[colName].Visible = false;
+        }
+        RenderSelectedOption();
+    }
+
+    private async Task OpenHistoryAsync()
+    {
+        using var dlg = new HistoryForm("Fikir Analizi Geçmişi",
+            async () =>
+            {
+                using var scope = _services.CreateScope();
+                var list = await scope.ServiceProvider.GetRequiredService<IdeaToArchitectureUseCase>().GetHistoryAsync(_currentUser.Id);
+                return list.Select(i => new HistoryRow(i.Id, i.Title, i.ProblemStatement, HistoryRow.ToLocal(i.CreatedAt))).ToList();
+            },
+            async id =>
+            {
+                using var scope = _services.CreateScope();
+                await scope.ServiceProvider.GetRequiredService<IdeaToArchitectureUseCase>().DeleteAsync(_currentUser.Id, id);
+            });
+        if (dlg.ShowDialog(this) != DialogResult.OK) return;
+
+        try
+        {
+            using var scope = _services.CreateScope();
+            var result = await scope.ServiceProvider.GetRequiredService<IdeaToArchitectureUseCase>().OpenAsync(_currentUser.Id, dlg.SelectedId);
+            _txtTitle.Text = result.Title;
+            _memoIdea.Text = result.ProblemStatement;
+            _memoClarifications.Text = string.Empty;
+            ShowResult(result);
+        }
+        catch (Exception ex)
+        {
+            XtraMessageBox.Show(ex.Message, "Fikir Analizi Geçmişi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }
 

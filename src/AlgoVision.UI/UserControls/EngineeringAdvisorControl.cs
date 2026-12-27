@@ -3,6 +3,7 @@ using AlgoVision.Application.UseCases;
 using AlgoVision.Business.Services;
 using AlgoVision.Core.DTOs;
 using AlgoVision.Core.Enums;
+using AlgoVision.UI.Forms;
 using DevExpress.XtraEditors;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -44,7 +45,7 @@ public class EngineeringAdvisorControl : XtraUserControl
         _cboAlgo.Properties.Items.AddRange(new object[]
         {
             "Bubble Sort", "Selection Sort", "Insertion Sort", "Merge Sort", "Quick Sort", "Heap Sort",
-            "Linear Search", "Binary Search", "Binary Search Tree (BST)", "BFS", "DFS", "Dijkstra", "Bellman-Ford", "Floyd-Warshall", "Prim", "Kruskal"
+            "Linear Search", "Binary Search", "Binary Search Tree (BST)", "BST Search", "BST Delete", "BFS", "DFS", "Dijkstra", "Bellman-Ford", "Floyd-Warshall", "Prim", "Kruskal"
         });
         _cboAlgo.SelectedIndex = 0;
         _cboAlgo.SetBounds(240, 13, 170, 26);
@@ -53,21 +54,18 @@ public class EngineeringAdvisorControl : XtraUserControl
         var btnBigO = new SimpleButton { Text = "Big O / Ω / Θ", Location = new Point(555, 12), Size = new Size(110, 28) };
         var btnQuiz = new SimpleButton { Text = "Mini Quiz", Location = new Point(673, 12), Size = new Size(90, 28) };
         var btnNew = new SimpleButton { Text = "+ Yeni Sohbet", Location = new Point(772, 12), Size = new Size(105, 28) };
+        var btnHistory = new SimpleButton { Text = "Geçmiş", Location = new Point(885, 12), Size = new Size(85, 28) };
 
         btnExplain.Click += async (_, _) => await SendQuickAsync($"'{_cboAlgo.Text}' algoritmasının çalışma mantığını ve sözde kodunu açıkla.");
         btnBigO.Click += async (_, _) => await SendQuickAsync($"'{_cboAlgo.Text}' algoritmasının Best, Average ve Worst karmaşıklıklarını açıkla.");
         btnQuiz.Click += async (_, _) => await SendQuickAsync($"'{_cboAlgo.Text}' algoritması hakkında 3 soruluk mini quiz hazırla.");
-        btnNew.Click += async (_, _) =>
-        {
-            _conversationId = null;
-            _memoChat.Text = "Yeni teknik danışman oturumu başlatıldı.\r\n\r\n";
-            await Task.CompletedTask;
-        };
+        btnNew.Click += (_, _) => StartNewConversation();
+        btnHistory.Click += async (_, _) => await OpenHistoryAsync();
 
         topBar.Controls.AddRange(new Control[]
         {
             new LabelControl { Text = "Bağlam:", Location = new Point(14, 17) }, _cboContext,
-            _cboAlgo, btnExplain, btnBigO, btnQuiz, btnNew
+            _cboAlgo, btnExplain, btnBigO, btnQuiz, btnNew, btnHistory
         });
 
         var bottom = new PanelControl { Dock = DockStyle.Bottom, Height = 82, Padding = new Padding(10) };
@@ -113,10 +111,46 @@ public class EngineeringAdvisorControl : XtraUserControl
             return;
         }
 
-        var full = await convSvc.GetConversationWithMessagesAsync(list[0].Id);
+        await OpenConversationAsync(list[0].Id);
+    }
+
+    private void StartNewConversation()
+    {
+        _conversationId = null;
+        _memoChat.Text = "Yeni teknik danışman oturumu başlatıldı.\r\n\r\n";
+    }
+
+    private async Task OpenConversationAsync(int conversationId)
+    {
+        using var scope = _services.CreateScope();
+        var full = await scope.ServiceProvider.GetRequiredService<ConversationService>().GetConversationWithMessagesAsync(conversationId);
         if (full == null) return;
         _conversationId = full.Id;
-        _memoChat.Text = string.Join("\r\n\r\n", full.Messages.Select(m => $"[{(m.Role == "user" ? "Siz" : "Danışman")}]\r\n{m.Content}"));
+        // The finding or idea held in memory belongs to another conversation and must not be sent as evidence here.
+        _activeFinding = null;
+        _activeIdea = null;
+        _cboContext.SelectedItem = full.ContextType;
+        _memoChat.Text = string.Concat(full.Messages.Select(m => $"[{(m.Role == "user" ? "Siz" : "Danışman")}]\r\n{m.Content}\r\n\r\n"));
+    }
+
+    private async Task OpenHistoryAsync()
+    {
+        using var dlg = new HistoryForm("AI Sohbet Geçmişi",
+            async () =>
+            {
+                using var scope = _services.CreateScope();
+                var list = await scope.ServiceProvider.GetRequiredService<ConversationService>().GetUserConversationsAsync(_currentUser.Id);
+                return list.Select(c => new HistoryRow(c.Id, c.Title, c.ContextType.ToString(), HistoryRow.ToLocal(c.CreatedAt))).ToList();
+            },
+            async id =>
+            {
+                using var scope = _services.CreateScope();
+                await scope.ServiceProvider.GetRequiredService<ConversationService>().DeleteConversationAsync(_currentUser.Id, id);
+            });
+
+        var open = dlg.ShowDialog(this) == DialogResult.OK;
+        if (_conversationId is { } current && dlg.DeletedIds.Contains(current)) StartNewConversation();
+        if (open) await OpenConversationAsync(dlg.SelectedId);
     }
 
     private async Task SendFromBoxAsync()

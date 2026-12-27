@@ -98,10 +98,10 @@ public class ExcelExporter : IReportExporter
     public byte[] ExportBenchmarkReport(string title, IEnumerable<BenchmarkResultItemDto> items)
     {
         var sb = new StringBuilder();
-        sb.AppendLine("Algoritma,Boyut,Dagilim,Sure (ms),Karsilastirma,Yer Degistirme,Bellek (Byte),Teorik");
+        sb.AppendLine("Algoritma,Boyut,Dagilim,Sure (ms),Karsilastirma,Yer Degistirme,Bellek (Byte),Teorik,Islem,Teorik Islem,Oran");
         foreach (var i in items)
         {
-            sb.AppendLine($"\"{CsvSafe(i.AlgorithmName)}\",{i.DataSize},{i.Distribution},{i.ElapsedMilliseconds.ToString("F4", CultureInfo.InvariantCulture)},{i.Comparisons},{i.Swaps},{i.MemoryBytes},\"{CsvSafe(i.TheoreticalComplexity)}\"");
+            sb.AppendLine($"\"{CsvSafe(i.AlgorithmName)}\",{i.DataSize},{i.Distribution},{i.ElapsedMilliseconds.ToString("F4", CultureInfo.InvariantCulture)},{i.Comparisons},{i.Swaps},{i.MemoryBytes},\"{CsvSafe(i.TheoreticalComplexity)}\",{i.Operations},{i.TheoreticalOperations.ToString(CultureInfo.InvariantCulture)},{i.OperationRatio.ToString(CultureInfo.InvariantCulture)}");
         }
         return Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(sb.ToString())).ToArray();
     }

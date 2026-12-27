@@ -210,4 +210,13 @@ public class ConversationService
         });
         await _uow.SaveChangesAsync();
     }
+
+    public async Task DeleteConversationAsync(int userId, int conversationId)
+    {
+        var conv = await _uow.AIConversations.GetByIdAsync(conversationId);
+        if (conv == null || conv.UserId != userId)
+            throw new EntityNotFoundException(nameof(AIConversation), conversationId);
+        _uow.AIConversations.Remove(conv);
+        await _uow.SaveChangesAsync();
+    }
 }

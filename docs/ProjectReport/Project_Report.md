@@ -9,7 +9,7 @@ AlgoVision; algoritmaların adım adım görselleştirilmesi ve deneysel benchma
 
 ## 2. Çözüm Katmanları (Bölüm 6)
 1. `AlgoVision.Core`: Domain entity'leri, enumlar, sözleşme arayüzleri, DTO'lar, generic veri yapıları (`TreeNode<T>`, `Graph<T>`), PBKDF2-SHA256 güvenlik ve exception'lar.
-2. `AlgoVision.Algorithms`: 19 algoritma (6 sıralama, 2 arama, 4 BST/dolaşma, 7 graf) — UI/DB/AI bağımlılığı olmadan saf çekirdek.
+2. `AlgoVision.Algorithms`: 21 algoritma (6 sıralama, 2 arama, 6 BST ekleme/arama/silme/dolaşma, 7 graf) — UI/DB/AI bağımlılığı olmadan saf çekirdek.
 3. `AlgoVision.Analysis.Contracts`: PolyMetric HTTP/JSON istek/yanıt modelleri ve ortak `FindingContract` veri modeli.
 4. `AlgoVision.Engine`: `SimulationEngine`, snapshot tabanlı `PlaybackController` (undo), `VisualizationController`, `BenchmarkService`, `ComplexityAnalyzer`, `SourceSafetyValidator`, `LocalStaticAnalyzer`, `ArchitectureDesignEngine` ve `IdeaArchitectureGenerator`.
 5. `AlgoVision.DataAccess`: EF Core 8 SQLite `AlgoVisionDbContext`, Fluent API konfigürasyonları, `Repository<T>`, `UnitOfWork` ve `DbInitializer`.

@@ -22,11 +22,13 @@ public enum AlgorithmType
     LinearSearch = 10,
     BinarySearch = 11,
 
-    // Trees (4: BST build + 3 traversals)
+    // Trees (6: BST build + 3 traversals + search + delete)
     BinarySearchTree = 20,
     BstInorderTraversal = 21,
     BstPreorderTraversal = 22,
     BstPostorderTraversal = 23,
+    BstSearch = 24,
+    BstDelete = 25,
 
     // Graphs (7)
     BreadthFirstSearch = 30,

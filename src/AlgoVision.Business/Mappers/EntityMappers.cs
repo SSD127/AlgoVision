@@ -56,6 +56,29 @@ public static class EntityMappers
         RuleId = c.RuleId
     };
 
+    public static FindingContract ToContract(Finding f) => new()
+    {
+        FindingId = f.FindingKey,
+        Category = f.Category.ToString(),
+        Title = f.Title,
+        Description = f.Description,
+        Location = new FindingLocationModel
+        {
+            FilePath = f.FilePath,
+            ClassName = f.ClassName,
+            MethodName = f.MethodName,
+            StartLine = f.StartLine,
+            EndLine = f.EndLine
+        },
+        Evidence = f.Evidence,
+        Severity = f.Severity.ToString(),
+        Confidence = f.Confidence.ToString(),
+        ConfidenceScore = f.ConfidenceScore,
+        Recommendation = f.RecommendationText,
+        Tradeoffs = f.Tradeoffs,
+        RuleId = f.RuleId
+    };
+
     public static FindingDto ContractToDto(FindingContract c, int id = 0) => new()
     {
         Id = id,

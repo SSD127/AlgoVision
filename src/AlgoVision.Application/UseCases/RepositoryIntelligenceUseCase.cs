@@ -6,6 +6,7 @@ using AlgoVision.Application.Commands;
 using AlgoVision.Business.Managers;
 using AlgoVision.Business.Mappers;
 using AlgoVision.Core.DTOs;
+using AlgoVision.Core.Entities;
 using AlgoVision.Core.Enums;
 using AlgoVision.Core.Exceptions;
 using AlgoVision.Engine.ArchitectureDesign;
@@ -102,6 +103,15 @@ public class RepositoryIntelligenceUseCase
 
         return (response, findingDtos, savedAnalysisId);
     }
+
+    public Task<IReadOnlyList<(Project Project, RepositoryAnalysis? LatestAnalysis)>> GetHistoryAsync(int userId) =>
+        _manager.GetUserProjectsAsync(userId);
+
+    public Task<(Project Project, AnalysisResponse Analysis, List<FindingDto> Findings)> OpenAsync(int userId, int projectId) =>
+        _manager.LoadLatestAnalysisAsync(userId, projectId);
+
+    public Task DeleteAsync(int userId, int projectId) =>
+        _manager.DeleteProjectAsync(userId, projectId);
 
     private static async Task<(List<SafeSourceFile> Files, List<string> Warnings)> DownloadPublicGitHubZipSafelyAsync(
         string repoUrl,

@@ -41,14 +41,16 @@ public class ReportingControl : XtraUserControl
         var btnPdf = new SimpleButton { Text = "PDF Kaydet", Location = new Point(262, 12), Size = new Size(105, 28) };
         var btnCsv = new SimpleButton { Text = "CSV / Excel", Location = new Point(377, 12), Size = new Size(105, 28) };
         var btnReplay = new SimpleButton { Text = "▶ Kaydı Yeniden Aç", Location = new Point(492, 12), Size = new Size(155, 28) };
+        var btnDelete = new SimpleButton { Text = "Sil", Location = new Point(657, 12), Size = new Size(80, 28) };
 
         btnRefresh.Click += async (_, _) => await LoadSimulationsAsync();
         btnPreview.Click += async (_, _) => await PreviewSelectedAsync();
         btnPdf.Click += async (_, _) => await ExportSelectedAsync(isPdf: true);
         btnCsv.Click += async (_, _) => await ExportSelectedAsync(isPdf: false);
+        btnDelete.Click += async (_, _) => await DeleteSelectedAsync();
         btnReplay.Click += async (_, _) => await ReplaySelectedAsync();
 
-        topBar.Controls.AddRange(new Control[] { btnRefresh, btnPreview, btnPdf, btnCsv, btnReplay });
+        topBar.Controls.AddRange(new Control[] { btnRefresh, btnPreview, btnPdf, btnCsv, btnReplay, btnDelete });
 
         var split = new SplitContainerControl { Dock = DockStyle.Fill, SplitterPosition = 430 };
         _grid.Dock = DockStyle.Fill;
@@ -124,6 +126,24 @@ public class ReportingControl : XtraUserControl
         XtraMessageBox.Show("Rapor dışa aktarıldı.", "Başarılı", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
+    private async Task DeleteSelectedAsync()
+    {
+        if (_view.GetFocusedRow() is not SimulationListRow row) return;
+        if (XtraMessageBox.Show($"'{row.Algorithm}' simülasyon kaydı (#{row.Id}) kalıcı olarak silinsin mi?", "Onay", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+            return;
+        try
+        {
+            using var scope = _services.CreateScope();
+            await scope.ServiceProvider.GetRequiredService<SimulationHistoryService>().DeleteSimulationAsync(row.Id);
+            _viewer.DocumentSource = null;
+            await LoadSimulationsAsync();
+        }
+        catch (Exception ex)
+        {
+            XtraMessageBox.Show(ex.Message, "Silme Hatası", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+    }
+
     private async Task ReplaySelectedAsync()
     {
         if (_view.GetFocusedRow() is not SimulationListRow row) return;
@@ -141,7 +161,7 @@ public class ReportingControl : XtraUserControl
 
     private static string InferVisualMode(AlgorithmType type) => type switch
     {
-        AlgorithmType.BinarySearchTree or AlgorithmType.BstInorderTraversal or AlgorithmType.BstPreorderTraversal or AlgorithmType.BstPostorderTraversal => "Tree",
+        AlgorithmType.BinarySearchTree or AlgorithmType.BstInorderTraversal or AlgorithmType.BstPreorderTraversal or AlgorithmType.BstPostorderTraversal or AlgorithmType.BstSearch or AlgorithmType.BstDelete => "Tree",
         AlgorithmType.BreadthFirstSearch or AlgorithmType.DepthFirstSearch or AlgorithmType.Dijkstra or AlgorithmType.BellmanFord or AlgorithmType.FloydWarshall or AlgorithmType.Prim or AlgorithmType.Kruskal => "Graph",
         _ => "Array"
     };

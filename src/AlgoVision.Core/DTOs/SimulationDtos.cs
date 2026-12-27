@@ -42,7 +42,7 @@ public class SimulationStep
 
 public record SearchInput(int[] Array, int Target);
 
-public record TreeInput(int[] Values, string TraversalMode = "Insert");
+public record TreeInput(int[] Values, string TraversalMode = "Insert", int? Target = null);
 
 public record GraphEdgeDto(int Source, int Target, double Weight = 1.0);
 

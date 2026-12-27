@@ -52,6 +52,45 @@ public class EngineTests
     }
 
     [Fact]
+    public void Simulation_RecordsAlgorithmTime_NotStepGenerationTime()
+    {
+        var engine = new SimulationEngine();
+        var data = Enumerable.Range(0, 400).Select(i => (i * 7919) % 1000).ToArray();
+
+        engine.SetupSimulation(AlgorithmType.BubbleSort, data); // JIT warm-up
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        engine.SetupSimulation(AlgorithmType.BubbleSort, data);
+        sw.Stop();
+
+        // Generating ~100k serialized states takes far longer than sorting 400 integers.
+        Assert.True(engine.LastPerformance!.ExecutionTimeMs > 0);
+        Assert.True(engine.LastPerformance.ExecutionTimeMs < sw.Elapsed.TotalMilliseconds / 10);
+    }
+
+    [Fact]
+    public void Simulation_AcceptsEveryAlgorithmType()
+    {
+        foreach (var type in Enum.GetValues<AlgorithmType>())
+        {
+            var engine = new SimulationEngine();
+            Assert.NotEmpty(engine.SetupSimulation(type, new[] { 1, 2, 3, 4 }));
+            Assert.NotNull(engine.LastPerformance);
+        }
+    }
+
+    [Fact]
+    public void Benchmark_MeasuredOperationsFollowTheoreticalGrowth()
+    {
+        var results = new BenchmarkService().RunBenchmark(
+            new[] { AlgorithmType.BubbleSort, AlgorithmType.MergeSort }, new[] { 200, 1600 }, DatasetDistribution.Random, 1);
+        foreach (var group in results.GroupBy(r => r.AlgorithmType))
+        {
+            var ratios = group.OrderBy(r => r.DataSize).Select(r => r.OperationRatio).ToList();
+            Assert.InRange(ratios[1] / ratios[0], 0.7, 1.4);
+        }
+    }
+
+    [Fact]
     public void BenchmarkService_And_ComplexityAnalyzer_ProduceMeasurements()
     {
         var bench = new BenchmarkService();

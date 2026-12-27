@@ -38,7 +38,15 @@ public record BenchmarkResultItemDto(
     long Swaps,
     long Operations,
     long MemoryBytes,
-    string TheoreticalComplexity);
+    string TheoreticalComplexity,
+    double TheoreticalOperations = 0)
+{
+    /// <summary>
+    /// Measured / theoretical operations. Staying roughly constant as N grows means the
+    /// measurement follows the theoretical growth; its absolute value is only a constant factor.
+    /// </summary>
+    public double OperationRatio => TheoreticalOperations > 0 ? Math.Round(Operations / TheoreticalOperations, 3) : 0;
+}
 
 public record ComparisonResultDto(
     IReadOnlyList<BenchmarkResultItemDto> Items,

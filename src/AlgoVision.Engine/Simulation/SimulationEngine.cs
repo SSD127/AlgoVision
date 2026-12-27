@@ -1,10 +1,10 @@
-using System.Diagnostics;
 using AlgoVision.Algorithms.Abstractions;
 using AlgoVision.Core.DTOs;
 using AlgoVision.Core.Entities;
 using AlgoVision.Core.Enums;
 using AlgoVision.Core.Exceptions;
 using AlgoVision.Core.Interfaces;
+using AlgoVision.Engine.Benchmark;
 
 namespace AlgoVision.Engine.Simulation;
 
@@ -120,6 +120,7 @@ public class PlaybackController
 
 public class SimulationEngine : ISimulationService
 {
+    private const int MeasurementRuns = 5;
     private readonly StepGenerator _stepGenerator = new();
 
     public PlaybackController Playback { get; } = new();
@@ -136,9 +137,7 @@ public class SimulationEngine : ISimulationService
 
         try
         {
-            var sw = Stopwatch.StartNew();
             Steps = _stepGenerator.Generate(CurrentAlgorithm, input);
-            sw.Stop();
 
             var last = Steps.LastOrDefault();
             var metrics = last?.MetricsSnapshot ?? new MetricsSnapshot(0, 0, 0, 0);
@@ -152,7 +151,8 @@ public class SimulationEngine : ISimulationService
                 _ => 0
             };
 
-            LastPerformance = new PerformanceResult(0, sw.Elapsed.TotalMilliseconds, metrics.Comparisons, metrics.Swaps, metrics.MemoryBytes, count);
+            LastPerformance = new PerformanceResult(0, MeasureExecutionMs(CurrentAlgorithm, input), metrics.Comparisons, metrics.Swaps,
+                metrics.MemoryBytes > 0 ? metrics.MemoryBytes : MemoryAnalyzer.EstimateAuxiliaryBytes(algorithmType, count), count);
             Playback.LoadSteps(Steps);
             return Steps;
         }
@@ -160,5 +160,17 @@ public class SimulationEngine : ISimulationService
         {
             throw new AlgorithmExecutionException(CurrentAlgorithm.Name, ex.Message, ex);
         }
+    }
+
+    /// <summary>
+    /// Times the bare algorithm. Step generation copies and serializes the state at every step,
+    /// so its duration says nothing about the algorithm itself.
+    /// </summary>
+    private static double MeasureExecutionMs(IAlgorithm algorithm, object input)
+    {
+        _ = algorithm.Benchmark(input); // JIT warm-up
+        double total = 0;
+        for (int i = 0; i < MeasurementRuns; i++) total += algorithm.Benchmark(input).ElapsedMilliseconds;
+        return total / MeasurementRuns;
     }
 }

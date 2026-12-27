@@ -26,6 +26,8 @@ public static class AlgorithmFactory
         [AlgorithmType.BstInorderTraversal] = () => new BstInorderTraversalAlgorithm(),
         [AlgorithmType.BstPreorderTraversal] = () => new BstPreorderTraversalAlgorithm(),
         [AlgorithmType.BstPostorderTraversal] = () => new BstPostorderTraversalAlgorithm(),
+        [AlgorithmType.BstSearch] = () => new BstSearchAlgorithm(),
+        [AlgorithmType.BstDelete] = () => new BstDeleteAlgorithm(),
 
         [AlgorithmType.BreadthFirstSearch] = () => new BreadthFirstSearchAlgorithm(),
         [AlgorithmType.DepthFirstSearch] = () => new DepthFirstSearchAlgorithm(),

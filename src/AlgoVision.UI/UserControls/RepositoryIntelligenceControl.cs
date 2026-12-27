@@ -5,6 +5,7 @@ using AlgoVision.Application.UseCases;
 using AlgoVision.Core.DTOs;
 using AlgoVision.Core.Enums;
 using AlgoVision.Reporting.Services;
+using AlgoVision.UI.Forms;
 using DevExpress.Diagram.Core;
 using DevExpress.XtraDiagram;
 using DevExpress.XtraEditors;
@@ -75,6 +76,8 @@ public class RepositoryIntelligenceControl : XtraUserControl
         var btnPdf = new SimpleButton { Text = "PDF", Location = new Point(885, 10), Size = new Size(60, 28) };
         var btnCsv = new SimpleButton { Text = "CSV", Location = new Point(885, 48), Size = new Size(60, 28) };
         var btnHtml = new SimpleButton { Text = "HTML", Location = new Point(952, 10), Size = new Size(65, 28) };
+        var btnHistory = new SimpleButton { Text = "Geçmiş", Location = new Point(952, 48), Size = new Size(65, 28) };
+        btnHistory.Click += async (_, _) => await OpenHistoryAsync();
         btnPdf.Click += (_, _) => ExportReport("pdf");
         btnCsv.Click += (_, _) => ExportReport("csv");
         btnHtml.Click += (_, _) => ExportReport("html");
@@ -87,7 +90,7 @@ public class RepositoryIntelligenceControl : XtraUserControl
             new LabelControl { Text = "Kaynak Türü:", Location = new Point(12, 14) }, _cboSourceType,
             new LabelControl { Text = "Proje Adı:", Location = new Point(295, 14) }, _txtProjectName,
             new LabelControl { Text = "Konum / URL:", Location = new Point(12, 48) }, _txtSource,
-            btnBrowse, btnAnalyze, btnAskFinding, btnPdf, btnCsv, btnHtml, _lblSummary
+            btnBrowse, btnAnalyze, btnAskFinding, btnPdf, btnCsv, btnHtml, btnHistory, _lblSummary
         });
 
         var tabs = new XtraTabControl { Dock = DockStyle.Fill };
@@ -155,30 +158,76 @@ public class RepositoryIntelligenceControl : XtraUserControl
                 sourceType,
                 _txtSource.Text));
 
-            _lastAnalysis = analysis;
-            _lastFindings = findings;
-
-            _lblSummary.Text =
-                $"Motor: {analysis.EngineVersion} | Kalite Skoru: {analysis.Metrics.QualityScore}/100 | " +
-                $"Dosya: {analysis.Metrics.TotalFiles} | Satır: {analysis.Metrics.TotalLines} | " +
-                $"Ort. McCabe: {analysis.Metrics.AverageCyclomaticComplexity} | Bulgu: {findings.Count} | " +
-                $"Döngü: {analysis.DependencyGraph.Cycles.Count}";
-
-            _gridFindings.DataSource = _lastFindings;
-            _viewFindings.PopulateColumns();
-            if (_viewFindings.Columns["Description"] != null) _viewFindings.Columns["Description"].Visible = false;
-            if (_viewFindings.Columns["Recommendation"] != null) _viewFindings.Columns["Recommendation"].Visible = false;
-            if (_viewFindings.Columns["Tradeoffs"] != null) _viewFindings.Columns["Tradeoffs"].Visible = false;
-
-            _gridInventory.DataSource = analysis.LanguageInventory;
-            _viewInventory.PopulateColumns();
-
-            RenderDependencyDiagram(analysis.DependencyGraph);
-            ShowFindingDetail();
+            ShowAnalysis(analysis, findings);
         }
         catch (Exception ex)
         {
             XtraMessageBox.Show(ex.Message, "Repository Intelligence", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+    }
+
+    private void ShowAnalysis(AnalysisResponse analysis, List<FindingDto> findings)
+    {
+        _lastAnalysis = analysis;
+        _lastFindings = findings;
+
+        _lblSummary.Text =
+            $"Motor: {analysis.EngineVersion} | Kalite Skoru: {analysis.Metrics.QualityScore}/100 | " +
+            $"Dosya: {analysis.Metrics.TotalFiles} | Satır: {analysis.Metrics.TotalLines} | " +
+            $"Ort. McCabe: {analysis.Metrics.AverageCyclomaticComplexity} | Bulgu: {findings.Count} | " +
+            $"Döngü: {analysis.DependencyGraph.Cycles.Count}";
+
+        _gridFindings.DataSource = _lastFindings;
+        _viewFindings.PopulateColumns();
+        if (_viewFindings.Columns["Description"] != null) _viewFindings.Columns["Description"].Visible = false;
+        if (_viewFindings.Columns["Recommendation"] != null) _viewFindings.Columns["Recommendation"].Visible = false;
+        if (_viewFindings.Columns["Tradeoffs"] != null) _viewFindings.Columns["Tradeoffs"].Visible = false;
+
+        _gridInventory.DataSource = analysis.LanguageInventory;
+        _viewInventory.PopulateColumns();
+
+        RenderDependencyDiagram(analysis.DependencyGraph);
+        ShowFindingDetail();
+    }
+
+    private async Task OpenHistoryAsync()
+    {
+        using var dlg = new HistoryForm("Depo Analizi Geçmişi",
+            async () =>
+            {
+                using var scope = _services.CreateScope();
+                var list = await scope.ServiceProvider.GetRequiredService<RepositoryIntelligenceUseCase>().GetHistoryAsync(_currentUser.Id);
+                return list.Where(x => x.LatestAnalysis != null)
+                    .Select(x => new HistoryRow(x.Project.Id, x.Project.Name,
+                        $"{x.Project.PrimaryLanguage}, {x.Project.Description}, kalite {x.LatestAnalysis!.QualityScore}/100",
+                        HistoryRow.ToLocal(x.LatestAnalysis.CreatedAt)))
+                    .ToList();
+            },
+            async id =>
+            {
+                using var scope = _services.CreateScope();
+                await scope.ServiceProvider.GetRequiredService<RepositoryIntelligenceUseCase>().DeleteAsync(_currentUser.Id, id);
+            });
+        if (dlg.ShowDialog(this) != DialogResult.OK) return;
+
+        try
+        {
+            using var scope = _services.CreateScope();
+            var (project, analysis, findings) = await scope.ServiceProvider.GetRequiredService<RepositoryIntelligenceUseCase>()
+                .OpenAsync(_currentUser.Id, dlg.SelectedId);
+            _txtProjectName.Text = project.Name;
+            _cboSourceType.SelectedIndex = project.SourceType switch
+            {
+                AnalysisSourceType.ZipArchive => 1,
+                AnalysisSourceType.GitHubPublicUrl => 2,
+                _ => 0
+            };
+            _txtSource.Text = project.SourceLocation;
+            ShowAnalysis(analysis, findings);
+        }
+        catch (Exception ex)
+        {
+            XtraMessageBox.Show(ex.Message, "Depo Analizi Geçmişi", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }
 

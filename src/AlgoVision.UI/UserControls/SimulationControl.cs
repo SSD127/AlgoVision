@@ -1,12 +1,14 @@
 using System.Text.Json;
 using AlgoVision.Application.UseCases;
 using AlgoVision.Business.Services;
+using AlgoVision.Business.Validators;
 using AlgoVision.Core.DTOs;
 using AlgoVision.Core.Enums;
 using AlgoVision.Engine.Benchmark;
 using AlgoVision.Engine.Simulation;
 using AlgoVision.Engine.Visualization;
 using AlgoVision.UI.Components;
+using AlgoVision.UI.Forms;
 using DevExpress.XtraEditors;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -143,6 +145,11 @@ public class SimulationControl : XtraUserControl
     private void WireEvents()
     {
         _cboAlgorithm.SelectedIndexChanged += (_, _) => PrepareCurrentAlgorithm();
+        _spTarget.EditValueChanged += (_, _) =>
+        {
+            if (_algoList[_cboAlgorithm.SelectedIndex] is AlgorithmType.LinearSearch or AlgorithmType.BinarySearch or AlgorithmType.BstSearch or AlgorithmType.BstDelete)
+                PrepareCurrentAlgorithm();
+        };
         _tbSpeed.ValueChanged += (_, _) => _engine.Playback.SpeedDelayMs = _tbSpeed.Value;
         _engine.Playback.StepChanged += (_, step) =>
         {
@@ -175,16 +182,15 @@ public class SimulationControl : XtraUserControl
 
         try
         {
-            var parsed = _txtData.Text
-                .Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries)
-                .Select(s => int.Parse(s.Trim()))
-                .ToArray();
-            if (parsed.Length > 0) _currentArray = parsed;
+            var parsed = InputValidators.ParseIntegerList(_txtData.Text);
+            if (!parsed.SequenceEqual(_currentArray)) _activeDatasetId = null;
+            _currentArray = parsed;
 
             object input = type switch
             {
                 AlgorithmType.LinearSearch or AlgorithmType.BinarySearch => new SearchInput(_currentArray, (int)_spTarget.Value),
                 AlgorithmType.BinarySearchTree or AlgorithmType.BstInorderTraversal or AlgorithmType.BstPreorderTraversal or AlgorithmType.BstPostorderTraversal => new TreeInput(_currentArray),
+                AlgorithmType.BstSearch or AlgorithmType.BstDelete => new TreeInput(_currentArray, Target: (int)_spTarget.Value),
                 AlgorithmType.BreadthFirstSearch or AlgorithmType.DepthFirstSearch or AlgorithmType.Dijkstra or AlgorithmType.BellmanFord or AlgorithmType.FloydWarshall or AlgorithmType.Prim or AlgorithmType.Kruskal => BuildSampleGraphInput(_currentArray),
                 _ => _currentArray
             };
@@ -195,7 +201,7 @@ public class SimulationControl : XtraUserControl
             {
                 _memoPseudocode.Text = $"{_engine.CurrentAlgorithm.Name}\r\n" +
                                        $"Best: {_engine.CurrentAlgorithm.BestCaseComplexity} | Worst: {_engine.CurrentAlgorithm.WorstCaseComplexity} | Space: {_engine.CurrentAlgorithm.SpaceComplexity}\r\n\r\n" +
-                                       _engine.CurrentAlgorithm.Pseudocode;
+                                       _engine.CurrentAlgorithm.Pseudocode.ReplaceLineEndings("\r\n");
             }
         }
         catch (Exception ex)
@@ -249,28 +255,20 @@ public class SimulationControl : XtraUserControl
 
     private async Task ManageDatasetsAsync()
     {
-        using var scope = _services.CreateScope();
-        var dsService = scope.ServiceProvider.GetRequiredService<DatasetService>();
-        var list = await dsService.GetUserDatasetsAsync(_currentUser.Id);
+        using var dlg = new DatasetManagementForm(_services, _currentUser.Id, _currentArray);
+        if (dlg.ShowDialog(this) == DialogResult.OK)
+        {
+            _txtData.Text = string.Join(", ", dlg.SelectedValues);
+            PrepareCurrentAlgorithm();
+            _activeDatasetId = dlg.SelectedDatasetId;
+            return;
+        }
 
-        var name = XtraInputBox.Show($"Mevcut diziyi kaydetmek için ad girin (veya boş bırakıp son kaydı yükleyin; toplam {list.Count} kayıt):", "Veri Kümesi", $"Dizi_{DateTime.Now:HHmm}");
-        if (!string.IsNullOrWhiteSpace(name))
-        {
-            var saved = await dsService.SaveDatasetAsync(_currentUser.Id, name, JsonSerializer.Serialize(_currentArray), "Array", _currentArray.Length);
-            _activeDatasetId = saved.Id;
-            XtraMessageBox.Show($"Veri kümesi '{saved.Name}' kaydedildi.", "Başarılı", MessageBoxButtons.OK, MessageBoxIcon.Information);
-        }
-        else if (list.Count > 0)
-        {
-            var latest = list[0];
-            var loaded = JsonSerializer.Deserialize<int[]>(latest.Data);
-            if (loaded != null && loaded.Length > 0)
-            {
-                _currentArray = loaded;
-                _activeDatasetId = latest.Id;
-                _txtData.Text = string.Join(", ", _currentArray);
-                PrepareCurrentAlgorithm();
-            }
-        }
+        // The loaded dataset may have been edited or deleted in the dialog; the array on screen is then no longer that record.
+        if (_activeDatasetId is not { } activeId) return;
+        using var scope = _services.CreateScope();
+        var datasets = await scope.ServiceProvider.GetRequiredService<DatasetService>().GetUserDatasetsAsync(_currentUser.Id);
+        var active = datasets.FirstOrDefault(d => d.Id == activeId);
+        if (active == null || active.Data != JsonSerializer.Serialize(_currentArray)) _activeDatasetId = null;
     }
 }

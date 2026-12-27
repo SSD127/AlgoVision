@@ -31,6 +31,22 @@ public static class InputValidators
             throw new ValidationException("Karmaşıklık alanları boş bırakılamaz.");
     }
 
+    /// <summary>Reads integers separated by commas, semicolons or whitespace; brackets of a JSON array are accepted.</summary>
+    public static int[] ParseIntegerList(string? text)
+    {
+        var parts = (text ?? string.Empty).Split(new[] { ',', ';', ' ', '\t', '\r', '\n', '[', ']' }, StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 0)
+            throw new ValidationException("En az bir tam sayı girilmelidir.");
+
+        var values = new int[parts.Length];
+        for (int i = 0; i < parts.Length; i++)
+        {
+            if (!int.TryParse(parts[i], out values[i]))
+                throw new ValidationException($"'{parts[i]}' geçerli bir tam sayı değil. Değerleri virgülle ayırın.");
+        }
+        return values;
+    }
+
     public static void ValidateDataset(string name, string data)
     {
         if (string.IsNullOrWhiteSpace(name))
