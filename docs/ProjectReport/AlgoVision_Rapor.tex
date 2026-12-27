@@ -14,7 +14,7 @@
 \IfFontExistsTF{Consolas}{\setmonofont[Scale=0.88]{Consolas}}{\setmonofont[Scale=0.88]{DejaVu Sans Mono}}
 \usepackage[turkish,shorthands=off]{babel}
 \usepackage{graphicx,array,tabularx,longtable,booktabs,float,enumitem,titlesec,xcolor,caption,fancyvrb,amsmath}
-\usepackage{tikz,pdflscape}
+\usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning,shapes.geometric,shapes.multipart,fit,calc}
 \usepackage[hidelinks]{hyperref}
 \usepackage{xurl}
@@ -203,56 +203,51 @@ Git, GitHub & Sürüm yönetimi\\\bottomrule
 
 Şekil~\ref{fig:class2}, depo analizi ile danışmanı gösterir. Dış servislere yalnızca arayüzler üzerinden erişilir; gerçek sınıflar açılışta bağımlılık enjeksiyonu ile verilir.
 
-\begin{landscape}
-\begin{figure}[H]\centering\resizebox{.84\linewidth}{!}{%
+\begin{figure}[H]\centering
 \begin{tikzpicture}
-\node[arayuz](ia)at(0,0){\textbf{«interface» IAlgorithm}\nodepart{two}+ Name : string\\+ Type : AlgorithmType\\+ GenerateSteps(input) : IReadOnlyList<SimulationStep>\\+ Benchmark(input) : MetricsSnapshot};
-\node[sinif](ab)at(0,-3){\textbf{\textit{AlgorithmBase}}\nodepart{two}+ Pseudocode : string\\+ WorstCaseComplexity : string\nodepart{three}+ \textit{GenerateSteps(input)}\\+ \textit{Benchmark(input)}};
-\node[sinif](sb)at(-6.4,-6){\textbf{\textit{SortingAlgorithmBase}}\nodepart{two}\nodepart{three}\# CreateStep(...)};
-\node[sinif](se)at(-2.1,-6){\textbf{\textit{SearchingAlgorithmBase}}\nodepart{two}\nodepart{three}};
-\node[sinif](bst)at(2.3,-6){\textbf{BinarySearchTreeAlgorithm}\nodepart{two}\nodepart{three}+ GenerateSteps(input)};
-\node[sinif](gb)at(7,-6){\textbf{\textit{GraphAlgorithmBase}}\nodepart{two}\nodepart{three}\# CreateGraphStep(...)\\\# SerializeGraphState(...)};
-\node[sinif](s1)at(-6.4,-8.9){\textbf{BubbleSort, SelectionSort,}\\\textbf{InsertionSort, MergeSort,}\\\textbf{QuickSort, HeapSort}\nodepart{two}\nodepart{three}};
-\node[sinif](s2)at(-2.1,-8.9){\textbf{LinearSearch,}\\\textbf{BinarySearch}\nodepart{two}\nodepart{three}};
-\node[sinif](s3)at(2.3,-8.9){\textbf{BstInorder / Preorder /}\\\textbf{PostorderTraversal,}\\\textbf{BstSearch, BstDelete}\nodepart{two}\nodepart{three}};
-\node[sinif](s4)at(7,-8.9){\textbf{BreadthFirstSearch, DepthFirstSearch,}\\\textbf{Dijkstra, BellmanFord, FloydWarshall,}\\\textbf{Prim, Kruskal}\nodepart{two}\nodepart{three}};
-\node[sinif](eng)at(-7,0){\textbf{SimulationEngine}\nodepart{two}+ Playback : PlaybackController\\+ Steps : IReadOnlyList\\+ LastPerformance\nodepart{three}+ SetupSimulation(type, input)};
-\node[sinif](pb)at(-7,-3.2){\textbf{PlaybackController}\nodepart{two}+ CurrentStepIndex : int\\+ SpeedDelayMs : int\nodepart{three}+ PlayAsync(), Pause()\\+ StepForward(), StepBackward()};
-\node[sinif](fac)at(7.3,0){\textbf{«static» AlgorithmFactory}\nodepart{two}– \_registry\nodepart{three}+ Create(type) : IAlgorithm\\+ GetAll()};
+\node[arayuz](ia)at(5.95,-3.5){\textbf{«interface» IAlgorithm}\nodepart{two}+ Name : string\\+ Type : AlgorithmType\\+ GenerateSteps(input) : IReadOnlyList<SimulationStep>\\+ Benchmark(input) : MetricsSnapshot};
+\node[sinif](ab)at(5.95,-6.6){\textbf{\textit{AlgorithmBase}}\nodepart{two}+ Pseudocode : string\\+ WorstCaseComplexity : string\nodepart{three}+ \textit{GenerateSteps(input)}\\+ \textit{Benchmark(input)}};
+\node[sinif](sb)at(0,-9.6){\textbf{\textit{SortingAlgorithmBase}}\nodepart{two}\nodepart{three}\# CreateStep(...)};
+\node[sinif](se)at(3.95,-9.6){\textbf{\textit{SearchingAlgorithmBase}}\nodepart{two}\nodepart{three}};
+\node[sinif](bst)at(7.95,-9.6){\textbf{BinarySearchTreeAlgorithm}\nodepart{two}\nodepart{three}+ GenerateSteps(input)};
+\node[sinif](gb)at(11.9,-9.6){\textbf{\textit{GraphAlgorithmBase}}\nodepart{two}\nodepart{three}\# CreateGraphStep(...)\\\# SerializeGraphState(...)};
+\node[sinif](s1)at(0,-12.5){\textbf{BubbleSort, SelectionSort,}\\\textbf{InsertionSort, MergeSort,}\\\textbf{QuickSort, HeapSort}\nodepart{two}\nodepart{three}};
+\node[sinif](s2)at(3.95,-12.5){\textbf{LinearSearch,}\\\textbf{BinarySearch}\nodepart{two}\nodepart{three}};
+\node[sinif](s3)at(7.95,-12.5){\textbf{BstInorder / Preorder /}\\\textbf{PostorderTraversal,}\\\textbf{BstSearch, BstDelete}\nodepart{two}\nodepart{three}};
+\node[sinif](s4)at(11.9,-12.5){\textbf{BreadthFirstSearch,}\\\textbf{DepthFirstSearch, Dijkstra,}\\\textbf{BellmanFord, FloydWarshall,}\\\textbf{Prim, Kruskal}\nodepart{two}\nodepart{three}};
+\node[sinif](eng)at(5.95,0){\textbf{SimulationEngine}\nodepart{two}+ Playback : PlaybackController\\+ Steps : IReadOnlyList\\+ LastPerformance\nodepart{three}+ SetupSimulation(type, input)};
+\node[sinif](pb)at(0.2,0){\textbf{PlaybackController}\nodepart{two}+ CurrentStepIndex : int\\+ SpeedDelayMs : int\nodepart{three}+ PlayAsync(), Pause()\\+ StepForward(), StepBackward()};
+\node[sinif](fac)at(11.7,0){\textbf{«static» AlgorithmFactory}\nodepart{two}– \_registry\nodepart{three}+ Create(type) : IAlgorithm\\+ GetAll()};
 \draw[gercek](ab)--(ia);
-\foreach \x in {sb,se,bst,gb}\draw[kalitim](\x.north)--++(0,.45)-|(ab.south);
+\foreach \x in {sb,se,bst,gb}\draw[kalitim](\x.north)--(\x.north|-0,-8.45)-|(ab.south);
 \foreach \a/\b in {s1/sb,s2/se,s3/bst,s4/gb}\draw[kalitim](\a)--(\b);
 \draw[iliski](eng)--(ia);\draw[{Diamond[length=3mm]}->](eng)--(pb);
-\draw[kullan](fac)--node[kart]{«create»}(ia);
-\end{tikzpicture}}
+\draw[kullan](fac.south)|-node[kart,pos=.25]{«create»}(ia.east);
+\end{tikzpicture}
 \caption{Sınıf diyagramı: algoritmalar ve simülasyon motoru}\label{fig:class1}\end{figure}
-\end{landscape}
 
-
-\begin{landscape}
-\begin{figure}[H]\centering\resizebox{.84\linewidth}{!}{%
+\begin{figure}[H]\centering
 \begin{tikzpicture}
-\node[sinif](uc)at(0,0){\textbf{RepositoryIntelligenceUseCase}\nodepart{two}– \_polyMetricClient\\– \_localAnalyzer\\– \_architectureEngine\\– \_manager\nodepart{three}+ ExecuteAsync(command)\\+ OpenAsync(userId, projectId)\\+ GetHistoryAsync(userId)};
-\node[arayuz](ip)at(-6.6,.5){\textbf{«interface» IPolyMetricClient}\nodepart{two}+ CheckHealthAsync()\\+ AnalyzeAsync(request)};
-\node[sinif](mp)at(-8.2,-2.6){\textbf{ManagedPolyMetricClient}\nodepart{two}+ UnavailableReason\nodepart{three}+ EnsureStartedAsync()};
-\node[sinif](hp)at(-4.3,-2.6){\textbf{PolyMetricHttpClient}\nodepart{two}\nodepart{three}+ AnalyzeAsync(request)};
-\node[sinif](en)at(6.4,1.1){\textbf{ArchitectureDesignEngine}\nodepart{two}\nodepart{three}+ EvaluateRules(analysis, files)};
-\node[sinif](la)at(6.4,-.9){\textbf{LocalStaticAnalyzer}\nodepart{two}\nodepart{three}+ AnalyzeFiles(files, warnings)};
-\node[sinif](sv)at(6.4,-3){\textbf{«static» SourceSafetyValidator}\nodepart{two}\nodepart{three}+ ValidatePublicGitHubUrl(url)\\+ ReadZipSafely(path)\\+ ReadDirectorySafely(path)};
-\node[sinif](pm)at(0,-4){\textbf{ProjectAnalysisManager}\nodepart{two}– \_uow : IUnitOfWork\nodepart{three}+ SaveAnalysisAsync(...)\\+ LoadLatestAnalysisAsync(...)};
-\node[arayuz](uow)at(0,-7){\textbf{«interface» IUnitOfWork}\nodepart{two}+ Projects : IRepository<Project>\\+ Findings : IRepository<Finding>\\+ SaveChangesAsync()};
-\node[sinif](ad)at(-8.2,-6){\textbf{EngineeringAdvisorUseCase}\nodepart{two}– \_aiService\\– \_conversationService\nodepart{three}+ AskAsync(command)};
-\node[arayuz](as)at(-8.2,-9){\textbf{«interface» IAssistantService}\nodepart{two}+ SendPromptAsync(request)\\+ ExplainFindingAsync(finding, ...)};
-\node[sinif](ai)at(-2.8,-9.4){\textbf{AIService}\nodepart{two}\nodepart{three}+ SendPromptAsync(request)};
-\node[arayuz](il)at(2.6,-9.4){\textbf{«interface» ILLMProviderAdapter}\nodepart{two}};
-\node[sinif](g)at(7.6,-8.4){\textbf{GeminiProviderAdapter}\nodepart{two}\nodepart{three}};
-\node[sinif](o)at(7.6,-10.3){\textbf{OpenAIProviderAdapter}\nodepart{two}\nodepart{three}};
+\node[sinif](uc)at(5.7,0){\textbf{RepositoryIntelligenceUseCase}\nodepart{two}– \_polyMetricClient\\– \_localAnalyzer\\– \_architectureEngine\\– \_manager\nodepart{three}+ ExecuteAsync(command)\\+ OpenAsync(userId, projectId)\\+ GetHistoryAsync(userId)};
+\node[arayuz](ip)at(0,0.4){\textbf{«interface» IPolyMetricClient}\nodepart{two}+ CheckHealthAsync()\\+ AnalyzeAsync(request)};
+\node[sinif](mp)at(0,-2.8){\textbf{ManagedPolyMetricClient}\nodepart{two}+ UnavailableReason\nodepart{three}+ EnsureStartedAsync()};
+\node[sinif](hp)at(0,-5.6){\textbf{PolyMetricHttpClient}\nodepart{two}\nodepart{three}+ AnalyzeAsync(request)};
+\node[sinif](en)at(11.4,1){\textbf{ArchitectureDesignEngine}\nodepart{two}\nodepart{three}+ EvaluateRules(analysis, files)};
+\node[sinif](la)at(11.4,-1.2){\textbf{LocalStaticAnalyzer}\nodepart{two}\nodepart{three}+ AnalyzeFiles(files, warnings)};
+\node[sinif](sv)at(11.4,-4){\textbf{«static» SourceSafetyValidator}\nodepart{two}\nodepart{three}+ ValidatePublicGitHubUrl(url)\\+ ReadZipSafely(path)\\+ ReadDirectorySafely(path)};
+\node[sinif](pm)at(5.7,-4){\textbf{ProjectAnalysisManager}\nodepart{two}– \_uow : IUnitOfWork\nodepart{three}+ SaveAnalysisAsync(...)\\+ LoadLatestAnalysisAsync(...)};
+\node[arayuz](uow)at(5.7,-7.1){\textbf{«interface» IUnitOfWork}\nodepart{two}+ Projects : IRepository<Project>\\+ Findings : IRepository<Finding>\\+ SaveChangesAsync()};
+\node[sinif](ad)at(0,-10.2){\textbf{EngineeringAdvisorUseCase}\nodepart{two}– \_aiService\\– \_conversationService\nodepart{three}+ AskAsync(command)};
+\node[arayuz](as)at(5.7,-10.2){\textbf{«interface» IAssistantService}\nodepart{two}+ SendPromptAsync(request)\\+ ExplainFindingAsync(finding, ...)};
+\node[sinif](ai)at(11.4,-10.2){\textbf{AIService}\nodepart{two}\nodepart{three}+ SendPromptAsync(request)};
+\node[arayuz](il)at(11.4,-13.1){\textbf{«interface» ILLMProviderAdapter}\nodepart{two}};
+\node[sinif](g)at(5.7,-12.4){\textbf{GeminiProviderAdapter}\nodepart{two}\nodepart{three}};
+\node[sinif](o)at(5.7,-14.2){\textbf{OpenAIProviderAdapter}\nodepart{two}\nodepart{three}};
 \draw[iliski](uc)--(ip);\draw[iliski](uc)--(en);\draw[iliski](uc)--(la);\draw[kullan](uc)--(sv);\draw[iliski](uc)--(pm);\draw[iliski](pm)--(uow);
-\draw[gercek](mp)--(ip);\draw[gercek](hp)--(ip);\draw[iliski](mp)--(hp);
+\draw[gercek](mp)--(ip);\draw[gercek](hp.west)-|(-2.25,-3)|-(ip.west);\draw[iliski](mp)--(hp);
 \draw[iliski](ad)--(as);\draw[gercek](ai)--(as);\draw[iliski](ai)--(il);\draw[gercek](g)--(il);\draw[gercek](o)--(il);
-\end{tikzpicture}}
+\end{tikzpicture}
 \caption{Sınıf diyagramı: depo analizi ve teknik danışman}\label{fig:class2}\end{figure}
-\end{landscape}
 
 \subsubsection{Etkinlik (Activity) Diyagramı}
 \begin{figure}[H]\centering
