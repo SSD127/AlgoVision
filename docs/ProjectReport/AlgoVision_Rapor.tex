@@ -14,7 +14,7 @@
 \IfFontExistsTF{Consolas}{\setmonofont[Scale=0.88]{Consolas}}{\setmonofont[Scale=0.88]{DejaVu Sans Mono}}
 \usepackage[turkish,shorthands=off]{babel}
 \usepackage{graphicx,array,tabularx,longtable,booktabs,float,enumitem,titlesec,xcolor,caption,fancyvrb,amsmath}
-\usepackage{tikz,pdflscape,afterpage}
+\usepackage{tikz,pdflscape}
 \usetikzlibrary{arrows.meta,positioning,shapes.geometric,shapes.multipart,fit,calc}
 \usepackage[hidelinks]{hyperref}
 \usepackage{xurl}
@@ -400,7 +400,7 @@ Kural motoru büyük sınıfları (SRP), yüksek karmaşıklığı, uzun paramet
 \ekran{depo_fonksiyonlar_a.png}{Riskli fonksiyonlar sekmesi}{fig:riskli}
 \ekran{depo_graf_a.png}{Bağımlılık grafiği; döngü kırmızı gösterilir}{fig:dongu}
 \ekran{depo_diller_b.png}{Dil envanteri sekmesi}{fig:diller}
-AlgoVision kendi kaynak kodunu da analiz edebilir. Şekil~\ref{fig:oz}'de on modül, 22 bağımlılık ve sıfır döngü görülür; modüller arasında döngüsel bağımlılık olmadığı böylece araçla doğrulanmıştır. Arayüzün \kod{DataAccess} bağı, bağımlılıkların kurulduğu \kod{Program.cs} dosyasından gelir. Aynı analizde kalite skoru 88/100, ortalama McCabe 2,95 bulunmuştur.
+AlgoVision kendi kaynak kodunu da analiz edebilir. Şekil~\ref{fig:oz}'te on modül, 22 bağımlılık ve sıfır döngü görülür; modüller arasında döngüsel bağımlılık olmadığı böylece araçla doğrulanmıştır. Arayüzün \kod{DataAccess} bağı, bağımlılıkların kurulduğu \kod{Program.cs} dosyasından gelir. Aynı analizde kalite skoru 88/100, ortalama McCabe 2,95 bulunmuştur.
 \ekran{depo_graf_b.png}{AlgoVision'ın kendi kaynak kodunun bağımlılık grafiği}{fig:oz}
 
 \subsubsection{Teknik Danışman}
@@ -413,35 +413,32 @@ Kayıtlı simülasyonlar listelenir, raporu önizlenir ve dışa aktarılır. \e
 \ekran[.8\linewidth]{yeniden_oynat.png}{Simülasyon kaydı formu}{fig:tekrar}
 
 \subsection{Veritabanı Tasarımı (ER Diyagramı)}
-Veritabanı SQLite üzerinde 15 tablodan oluşur ve EF Core Code-First ile tanımlanmıştır. Her tabloda \kod{Id} birincil anahtarı ve \kod{CreatedAt} alanı vardır. Şekil~\ref{fig:er}'de yalnızca belirleyici alanlar gösterilmiştir.
+Veritabanı SQLite üzerinde 15 tablodan oluşur ve EF Core Code-First ile tanımlanmıştır. Her tabloda \kod{Id} birincil anahtarı ve \kod{CreatedAt} alanı vardır. Şekil~\ref{fig:er} yalnızca belirleyici alanları gösterir.
 
 Kullanıcı silindiğinde ona ait kayıtlar da silinir (\emph{cascade}). Kullanılmakta olan bir algoritmanın silinmesi engellenir (\emph{restrict}). Veri kümesi silinirse simülasyon kaydı korunur ve bağlantı boşaltılır (\emph{set null}).
 
-\afterpage{\begin{landscape}
-\begin{figure}[H]\centering\resizebox{\linewidth}{!}{%
+\begin{figure}[H]\centering
 \begin{tikzpicture}
-\node[tablo](us)at(0,0){\textbf{Users}\nodepart{two}PK Id\\UQ Username\\UQ Email\\PasswordHash};
-\node[tablo](sd)at(-5.2,2.7){\textbf{SavedDatasets}\nodepart{two}PK Id\\FK UserId\\Name, Data\\ElementCount};
-\node[tablo](si)at(-5.2,-.8){\textbf{Simulations}\nodepart{two}PK Id\\FK UserId\\FK AlgorithmId\\FK DatasetId (boş olabilir)\\Status};
-\node[tablo](al)at(-5.2,-4.6){\textbf{Algorithms}\nodepart{two}PK Id\\FK CategoryId\\Name, Type\\Best / Average / WorstCase};
-\node[tablo](ca)at(-10.6,-4.6){\textbf{AlgorithmCategories}\nodepart{two}PK Id\\Name, Description};
-\node[tablo](st)at(-10.6,.9){\textbf{SimulationSteps}\nodepart{two}PK Id\\FK SimulationId\\StepNumber\\StateData};
-\node[tablo](pr)at(-10.6,-1.9){\textbf{PerformanceResults}\nodepart{two}PK Id\\FK SimulationId\\ExecutionTimeMs\\Comparisons, Swaps};
-\node[tablo](co)at(5.2,3.2){\textbf{AIConversations}\nodepart{two}PK Id\\FK UserId\\Title, ContextType};
-\node[tablo](ms)at(10.6,3.2){\textbf{AIConversationMessages}\nodepart{two}PK Id\\FK ConversationId\\Role, Content};
-\node[tablo](id)at(5.2,.7){\textbf{IdeaSessions}\nodepart{two}PK Id\\FK UserId\\Title, ProblemStatement};
-\node[tablo](de)at(10.6,.7){\textbf{DesignOptions}\nodepart{two}PK Id\\FK IdeaSessionId\\ArchitectureStyle};
-\node[tablo](pj)at(5.2,-2){\textbf{Projects}\nodepart{two}PK Id\\FK UserId\\Name, SourceType\\SourceLocation};
-\node[tablo](ra)at(10.6,-2){\textbf{RepositoryAnalyses}\nodepart{two}PK Id\\FK ProjectId\\TotalFiles, TotalLines\\QualityScore};
-\node[tablo](fi)at(10.6,-5.4){\textbf{Findings}\nodepart{two}PK Id\\FK AnalysisId\\RuleId, Severity\\FilePath, StartLine\\Evidence};
-\node[tablo](re)at(5.2,-5.4){\textbf{Recommendations}\nodepart{two}PK Id\\FK AnalysisId\\FK FindingId (boş olabilir)\\Title, Rationale};
+\node[tablo](us)at(5.4,-6.6){\textbf{Users}\nodepart{two}PK Id\\UQ Username\\UQ Email\\PasswordHash};
+\node[tablo](sd)at(0,-6.6){\textbf{SavedDatasets}\nodepart{two}PK Id\\FK UserId\\Name, Data\\ElementCount};
+\node[tablo](si)at(5.4,-3.2){\textbf{Simulations}\nodepart{two}PK Id\\FK UserId\\FK AlgorithmId\\FK DatasetId (boş olabilir)\\Status};
+\node[tablo](al)at(5.4,0){\textbf{Algorithms}\nodepart{two}PK Id\\FK CategoryId\\Name, Type\\Best / Average / WorstCase};
+\node[tablo](ca)at(0,0){\textbf{AlgorithmCategories}\nodepart{two}PK Id\\Name, Description};
+\node[tablo](st)at(0,-3.2){\textbf{SimulationSteps}\nodepart{two}PK Id\\FK SimulationId\\StepNumber\\StateData};
+\node[tablo](pr)at(10.8,-3.2){\textbf{PerformanceResults}\nodepart{two}PK Id\\FK SimulationId\\ExecutionTimeMs\\Comparisons, Swaps};
+\node[tablo](co)at(10.8,-6.6){\textbf{AIConversations}\nodepart{two}PK Id\\FK UserId\\Title, ContextType};
+\node[tablo](ms)at(10.8,-9.6){\textbf{AIConversationMessages}\nodepart{two}PK Id\\FK ConversationId\\Role, Content};
+\node[tablo](id)at(0,-9.8){\textbf{IdeaSessions}\nodepart{two}PK Id\\FK UserId\\Title, ProblemStatement};
+\node[tablo](de)at(0,-12.9){\textbf{DesignOptions}\nodepart{two}PK Id\\FK IdeaSessionId\\ArchitectureStyle};
+\node[tablo](pj)at(5.4,-9.8){\textbf{Projects}\nodepart{two}PK Id\\FK UserId\\Name, SourceType\\SourceLocation};
+\node[tablo](ra)at(5.4,-12.9){\textbf{RepositoryAnalyses}\nodepart{two}PK Id\\FK ProjectId\\TotalFiles, TotalLines\\QualityScore};
+\node[tablo](fi)at(10.8,-12.9){\textbf{Findings}\nodepart{two}PK Id\\FK AnalysisId\\RuleId, Severity\\FilePath, StartLine\\Evidence};
+\node[tablo](re)at(5.4,-16.1){\textbf{Recommendations}\nodepart{two}PK Id\\FK AnalysisId\\FK FindingId (boş olabilir)\\Title, Rationale};
 \bag{us}{sd}{1}{N}\bag{us}{si}{1}{N}\bag{us}{co}{1}{N}\bag{us}{id}{1}{N}\bag{us}{pj}{1}{N}
 \bag{ca}{al}{1}{N}\bag{al}{si}{1}{N}\bag{sd}{si}{0..1}{N}\bag{si}{st}{1}{N}\bag{si}{pr}{1}{0..1}
 \bag{co}{ms}{1}{N}\bag{id}{de}{1}{N}\bag{pj}{ra}{1}{N}\bag{ra}{fi}{1}{N}\bag{ra}{re}{1}{N}\bag{fi}{re}{0..1}{N}
-\end{tikzpicture}}
+\end{tikzpicture}
 \caption{Veritabanı ER diyagramı}\label{fig:er}\end{figure}
-\end{landscape}}
-
 
 \subsection{Çıktılar ve Raporlar}
 \begin{tabularx}{\linewidth}{@{}Ylll@{}}\toprule
@@ -452,9 +449,10 @@ Depo analizi raporu (skor, bulgular, öneriler) & Var & Var & Var\\
 Fikir ve mimari taslağı & -- & -- & Var\\\bottomrule
 \end{tabularx}
 
-Şekil~\ref{fig:pdf}'teki sayfalar uygulamanın ürettiği gerçek PDF dosyalarından alınmıştır. Altlarındaki kırmızı yazı, geliştirmede kullanılan DevExpress deneme sürümünün notudur.
+Şekil~\ref{fig:pdf} içindeki sayfalar uygulamanın ürettiği gerçek PDF dosyalarından alınmıştır. Altlarındaki kırmızı yazı, geliştirmede kullanılan DevExpress deneme sürümünün notudur.
 \begin{figure}[H]\centering\fbox{\includegraphics[width=.47\linewidth]{simulasyon_raporu.pdf}}\hfill\fbox{\includegraphics[width=.47\linewidth]{depo_raporu_a.pdf}}\caption{PDF çıktıları: simülasyon raporu (solda) ve depo analizi raporu (sağda)}\label{fig:pdf}\end{figure}
 
+\clearpage
 \subsection{Testler}
 Projede 63 .NET testi ve 32 Python testi olmak üzere 95 otomatik test vardır; tümü başarılıdır.
 
