@@ -39,7 +39,7 @@ public class IdeaToArchitectureUseCase
         string? aiReview = null;
         if (includeAiReview)
         {
-            var resp = await _aiService.AdviseOnIdeaAsync(persisted, null, cancellationToken);
+            var resp = await _aiService.AdviseOnIdeaAsync(persisted, cancellationToken: cancellationToken);
             if (resp.Success) aiReview = resp.Content;
         }
 

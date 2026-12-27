@@ -8,7 +8,9 @@ namespace AlgoVision.AI.Models;
 public interface ILLMProviderAdapter
 {
     string ProviderName { get; }
-    Task<string> CompleteAsync(string systemPersona, string prompt, CancellationToken cancellationToken);
+
+    /// <summary>Sends the earlier turns (Role is "user" or "assistant", oldest first) followed by the new prompt.</summary>
+    Task<string> CompleteAsync(string systemPersona, IReadOnlyList<(string Role, string Content)> history, string prompt, CancellationToken cancellationToken);
 }
 
 public class GeminiProviderAdapter : ILLMProviderAdapter
@@ -23,27 +25,29 @@ public class GeminiProviderAdapter : ILLMProviderAdapter
         _config = config;
     }
 
-    public async Task<string> CompleteAsync(string systemPersona, string prompt, CancellationToken cancellationToken)
+    public async Task<string> CompleteAsync(string systemPersona, IReadOnlyList<(string Role, string Content)> history, string prompt, CancellationToken cancellationToken)
     {
-        var url = $"{_config.Endpoint}/models/{_config.ModelName}:generateContent?key={_config.ApiKey}";
-        var body = new
+        // The key goes in a header, not the URL, so it cannot end up in logs or error messages.
+        using var req = new HttpRequestMessage(HttpMethod.Post, $"{_config.Endpoint}/models/{_config.ModelName}:generateContent");
+        req.Headers.Add("x-goog-api-key", _config.ApiKey);
+        req.Content = JsonContent.Create(new
         {
-            contents = new[]
+            systemInstruction = new { parts = new[] { new { text = systemPersona } } },
+            contents = history.Append(("user", prompt)).Select(((string Role, string Content) m) => new
             {
-                new
-                {
-                    parts = new[] { new { text = $"{systemPersona}\n\n{prompt}" } }
-                }
-            }
-        };
+                role = m.Role == "assistant" ? "model" : "user",
+                parts = new[] { new { text = m.Content } }
+            }).ToArray()
+        });
 
-        using var response = await _http.PostAsJsonAsync(url, body, cancellationToken);
+        using var response = await _http.SendAsync(req, cancellationToken);
         response.EnsureSuccessStatusCode();
         var json = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken: cancellationToken);
-        var candidates = json.GetProperty("candidates");
-        if (candidates.GetArrayLength() == 0) return string.Empty;
-        var parts = candidates[0].GetProperty("content").GetProperty("parts");
-        return parts.GetArrayLength() > 0 ? parts[0].GetProperty("text").GetString() ?? string.Empty : string.Empty;
+        // A blocked answer has no candidates, or a candidate without content.
+        if (!json.TryGetProperty("candidates", out var candidates) || candidates.GetArrayLength() == 0 ||
+            !candidates[0].TryGetProperty("content", out var content) || !content.TryGetProperty("parts", out var parts))
+            return string.Empty;
+        return string.Concat(parts.EnumerateArray().Select(p => p.TryGetProperty("text", out var text) ? text.GetString() : null));
     }
 }
 
@@ -59,18 +63,16 @@ public class OpenAIProviderAdapter : ILLMProviderAdapter
         _config = config;
     }
 
-    public async Task<string> CompleteAsync(string systemPersona, string prompt, CancellationToken cancellationToken)
+    public async Task<string> CompleteAsync(string systemPersona, IReadOnlyList<(string Role, string Content)> history, string prompt, CancellationToken cancellationToken)
     {
         using var req = new HttpRequestMessage(HttpMethod.Post, $"{_config.Endpoint}/chat/completions");
         req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _config.ApiKey);
         req.Content = JsonContent.Create(new
         {
             model = _config.ModelName,
-            messages = new[]
-            {
-                new { role = "system", content = systemPersona },
-                new { role = "user", content = prompt }
-            }
+            messages = history.Prepend(("system", systemPersona)).Append(("user", prompt))
+                .Select(((string Role, string Content) m) => new { role = m.Role, content = m.Content })
+                .ToArray()
         });
 
         using var response = await _http.SendAsync(req, cancellationToken);

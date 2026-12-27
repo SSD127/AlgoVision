@@ -130,7 +130,7 @@ public class EngineeringAdvisorControl : XtraUserControl
         _activeFinding = null;
         _activeIdea = null;
         _cboContext.SelectedItem = full.ContextType;
-        _memoChat.Text = string.Concat(full.Messages.Select(m => $"[{(m.Role == "user" ? "Siz" : "Danışman")}]\r\n{m.Content}\r\n\r\n"));
+        _memoChat.Text = string.Concat(full.Messages.Select(m => $"[{(m.Role == "user" ? "Siz" : "Danışman")}]\r\n{m.Content.ReplaceLineEndings("\r\n")}\r\n\r\n"));
     }
 
     private async Task OpenHistoryAsync()
@@ -192,7 +192,7 @@ public class EngineeringAdvisorControl : XtraUserControl
 
     private void AppendChat(string speaker, string message)
     {
-        _memoChat.Text += $"[{speaker}]\r\n{message}\r\n\r\n";
+        _memoChat.Text += $"[{speaker}]\r\n{message.ReplaceLineEndings("\r\n")}\r\n\r\n";
         _memoChat.SelectionStart = _memoChat.Text.Length;
         _memoChat.ScrollToCaret();
     }

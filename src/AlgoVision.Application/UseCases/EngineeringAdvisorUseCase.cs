@@ -4,7 +4,9 @@ using AlgoVision.Analysis.Contracts.Client;
 using AlgoVision.Business.Managers;
 using AlgoVision.Business.Services;
 using AlgoVision.Core.DTOs;
+using AlgoVision.Core.Entities;
 using AlgoVision.Core.Enums;
+using AlgoVision.Core.Exceptions;
 using AlgoVision.Core.Interfaces;
 
 namespace AlgoVision.Application.UseCases;
@@ -23,9 +25,15 @@ public class EngineeringAdvisorUseCase
     public async Task<(int ConversationId, AIResponse Response)> AskAsync(AskAdvisorCommand command, CancellationToken cancellationToken = default)
     {
         int convId;
+        // Read before the new question is stored, so the question is not sent twice.
+        IReadOnlyList<(string Role, string Content)> history = [];
         if (command.ConversationId.HasValue)
         {
             convId = command.ConversationId.Value;
+            var existing = await _conversationService.GetConversationWithMessagesAsync(convId);
+            if (existing == null || existing.UserId != command.UserId)
+                throw new EntityNotFoundException(nameof(AIConversation), convId);
+            history = existing.Messages.OrderBy(m => m.Id).Select(m => (m.Role, m.Content)).ToList();
         }
         else
         {
@@ -42,11 +50,11 @@ public class EngineeringAdvisorUseCase
         AIResponse response;
         if (command.ContextType == AdvisorContextType.RepositoryFinding && command.Finding != null)
         {
-            response = await _aiService.ExplainFindingAsync(command.Finding, command.Prompt, cancellationToken);
+            response = await _aiService.ExplainFindingAsync(command.Finding, command.Prompt, history, cancellationToken);
         }
         else if (command.ContextType == AdvisorContextType.IdeaSession && command.Idea != null)
         {
-            response = await _aiService.AdviseOnIdeaAsync(command.Idea, command.Prompt, cancellationToken);
+            response = await _aiService.AdviseOnIdeaAsync(command.Idea, command.Prompt, history, cancellationToken);
         }
         else
         {
@@ -60,7 +68,8 @@ public class EngineeringAdvisorUseCase
                 Pseudocode = command.Pseudocode,
                 Metrics = command.Metrics,
                 ContextType = command.ContextType,
-                EvidenceContext = evidence
+                EvidenceContext = evidence,
+                History = history
             }, cancellationToken);
         }
 

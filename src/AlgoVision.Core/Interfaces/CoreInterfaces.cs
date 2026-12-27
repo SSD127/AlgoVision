@@ -75,8 +75,8 @@ public interface IAssistantService
     Task<AIResponse> ExplainComplexityAsync(string algorithmName, string timeComplexity, string spaceComplexity, CancellationToken cancellationToken = default);
     Task<AIResponse> ExplainBenchmarkResultsAsync(string algorithmName, MetricsSnapshot metrics, CancellationToken cancellationToken = default);
     Task<AIResponse> GenerateQuizAsync(string algorithmName, CancellationToken cancellationToken = default);
-    Task<AIResponse> ExplainFindingAsync(FindingDto finding, string? followUpQuestion = null, CancellationToken cancellationToken = default);
-    Task<AIResponse> AdviseOnIdeaAsync(IdeaAnalysisResultDto idea, string? question = null, CancellationToken cancellationToken = default);
+    Task<AIResponse> ExplainFindingAsync(FindingDto finding, string? followUpQuestion = null, IReadOnlyList<(string Role, string Content)>? history = null, CancellationToken cancellationToken = default);
+    Task<AIResponse> AdviseOnIdeaAsync(IdeaAnalysisResultDto idea, string? question = null, IReadOnlyList<(string Role, string Content)>? history = null, CancellationToken cancellationToken = default);
 }
 
 public interface IReportExporter

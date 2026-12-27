@@ -1,3 +1,4 @@
+using System.Net;
 using AlgoVision.AI.Configuration;
 using AlgoVision.AI.Models;
 using AlgoVision.AI.Prompts;
@@ -46,7 +47,7 @@ public class AIService : IAssistantService
                 ? request.Prompt
                 : $"[Kanıt Bağlamı]\n{request.EvidenceContext}\n\n[İstek]\n{request.Prompt}";
 
-            var content = await _adapter.CompleteAsync(PromptBuilder.SystemPersona, enrichedPrompt, cancellationToken);
+            var content = await _adapter.CompleteAsync(PromptBuilder.SystemPersona, TrimHistory(request.History), enrichedPrompt, cancellationToken);
             if (string.IsNullOrWhiteSpace(content))
             {
                 return BuildOfflineFallback(request, "Model boş yanıt döndürdü");
@@ -54,15 +55,49 @@ public class AIService : IAssistantService
 
             return AIResponse.CreateSuccess(content, _adapter.ProviderName, isFallback: false);
         }
-        catch (TaskCanceledException)
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return BuildOfflineFallback(request, "İstek zaman aşımına uğradı");
+            return BuildOfflineFallback(request, $"İstek zaman aşımına uğradı ({_config.TimeoutSeconds} sn)");
+        }
+        catch (OperationCanceledException)
+        {
+            throw; // the caller cancelled; this is not a provider failure
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode is { } status)
+        {
+            return BuildOfflineFallback(request, DescribeHttpError(status));
         }
         catch (Exception ex)
         {
             return BuildOfflineFallback(request, $"Sağlayıcı erişim hatası: {ex.Message}");
         }
     }
+
+    private const int MaxHistoryMessages = 10;
+    private const int MaxHistoryChars = 16000;
+
+    /// <summary>Keeps the newest turns within a fixed budget and starts with a user turn, as the providers expect.</summary>
+    private static IReadOnlyList<(string Role, string Content)> TrimHistory(IReadOnlyList<(string Role, string Content)>? history)
+    {
+        var kept = new List<(string Role, string Content)>();
+        var chars = 0;
+        foreach (var message in (history ?? []).Reverse().Take(MaxHistoryMessages))
+        {
+            chars += message.Content.Length;
+            if (chars > MaxHistoryChars) break;
+            kept.Insert(0, message);
+        }
+        return kept.SkipWhile(m => m.Role != "user").ToList();
+    }
+
+    private string DescribeHttpError(HttpStatusCode status) => status switch
+    {
+        HttpStatusCode.NotFound => $"'{_config.ModelName}' modeli bulunamadı (HTTP 404); ModelName ayarını güncelleyin",
+        HttpStatusCode.BadRequest or HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden =>
+            $"Sağlayıcı isteği reddetti (HTTP {(int)status}); API anahtarı geçersiz veya silinmiş olabilir",
+        HttpStatusCode.TooManyRequests => "Kullanım kotası doldu (HTTP 429); biraz sonra tekrar deneyin",
+        _ => $"Sağlayıcı şu anda yanıt veremiyor (HTTP {(int)status})"
+    };
 
     public Task<AIResponse> ExplainAlgorithmAsync(string algorithmName, string pseudocode, CancellationToken cancellationToken = default) =>
         SendPromptAsync(new AIRequest
@@ -98,19 +133,21 @@ public class AIService : IAssistantService
             ContextType = AdvisorContextType.Algorithm
         }, cancellationToken);
 
-    public Task<AIResponse> ExplainFindingAsync(FindingDto finding, string? followUpQuestion = null, CancellationToken cancellationToken = default) =>
+    public Task<AIResponse> ExplainFindingAsync(FindingDto finding, string? followUpQuestion = null, IReadOnlyList<(string Role, string Content)>? history = null, CancellationToken cancellationToken = default) =>
         SendPromptAsync(new AIRequest
         {
             Prompt = PromptBuilder.BuildFindingAdvicePrompt(finding, followUpQuestion),
             ContextType = AdvisorContextType.RepositoryFinding,
+            History = history,
             EvidenceContext = $"Finding={finding.FindingId} | Location={finding.FormattedLocation} | Evidence={finding.Evidence}"
         }, cancellationToken);
 
-    public Task<AIResponse> AdviseOnIdeaAsync(IdeaAnalysisResultDto idea, string? question = null, CancellationToken cancellationToken = default) =>
+    public Task<AIResponse> AdviseOnIdeaAsync(IdeaAnalysisResultDto idea, string? question = null, IReadOnlyList<(string Role, string Content)>? history = null, CancellationToken cancellationToken = default) =>
         SendPromptAsync(new AIRequest
         {
             Prompt = PromptBuilder.BuildIdeaAdvicePrompt(idea, question),
             ContextType = AdvisorContextType.IdeaSession,
+            History = history,
             EvidenceContext = $"Idea={idea.Title} | Options={idea.Options.Count}"
         }, cancellationToken);
 

@@ -8,8 +8,9 @@ public class AIConfig
     public AIProviderType Provider { get; set; } = AIProviderType.OfflineFallback;
     public string ApiKey { get; set; } = string.Empty;
     public string Endpoint { get; set; } = "https://generativelanguage.googleapis.com/v1beta";
-    public string ModelName { get; set; } = "gemini-2.0-flash";
-    public int TimeoutSeconds { get; set; } = 20;
+    // The "-latest" alias follows the current release, so it keeps working when Google retires a version.
+    public string ModelName { get; set; } = "gemini-flash-lite-latest";
+    public int TimeoutSeconds { get; set; } = 30;
 
     public static AIConfig LoadFromEnvironmentOrLocal()
     {
