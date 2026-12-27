@@ -151,4 +151,93 @@ public class AnalysisTests
         var analyze = await client.AnalyzeAsync(new AnalysisRequest { SourceLocation = "." });
         Assert.Null(analyze);
     }
+
+    [Fact]
+    public async Task ManagedPolyMetricClient_StartsBundledServiceAndAnalyzesWithAst()
+    {
+        using var client = new ManagedPolyMetricClient();
+        var health = await client.CheckHealthAsync();
+        if (health == null)
+        {
+            // Machines without services/PolyMetric/.venv must get a reason instead of an exception.
+            Assert.NotNull(client.UnavailableReason);
+            return;
+        }
+
+        var response = await client.AnalyzeAsync(new AnalysisRequest
+        {
+            Files =
+            {
+                new SourceFileModel("Ui/Form.cs", "using App.Data; namespace App.Ui; class Form { int F(int a, int b) { if (a > 0 && b > 0) return 1; return new Repo().X; } }"),
+                new SourceFileModel("Data/Repo.cs", "namespace App.Data; class Repo { public int X; }")
+            }
+        });
+
+        Assert.NotNull(response);
+        Assert.True(response!.UsedRemotePolyMetric);
+        var method = Assert.Single(response.Files.SelectMany(f => f.Methods));
+        Assert.Equal(("F", "Form", 3, 2), (method.Name, method.ClassName, method.CyclomaticComplexity, method.ParameterCount));
+        Assert.Equal("low", method.RiskLevel);
+        var edge = Assert.Single(response.DependencyGraph.Edges);
+        Assert.Equal(("Ui/Form.cs", "Data/Repo.cs"), (edge.Source, edge.Target));
+
+        client.Dispose();
+        Assert.Null(await client.CheckHealthAsync());
+    }
+
+    [Fact]
+    public async Task ManagedPolyMetricClient_ReportsReasonWhenNotInstalled()
+    {
+        using var client = new ManagedPolyMetricClient(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N")));
+        Assert.Null(await client.AnalyzeAsync(new AnalysisRequest()));
+        Assert.Contains("setup.ps1", client.UnavailableReason);
+    }
+
+    [Fact]
+    public void QualityScore_IsRelativeToProjectSizeAndConfidence()
+    {
+        var findings = Enumerable.Range(0, 10).Select(_ => new FindingContract { Severity = "High", ConfidenceScore = 1.0 }).ToList();
+        Assert.Equal(10.0, ArchitectureDesignEngine.CalculateQualityScore(findings, 500));
+        Assert.Equal(91.0, ArchitectureDesignEngine.CalculateQualityScore(findings, 10_000));
+        Assert.Equal(100.0, ArchitectureDesignEngine.CalculateQualityScore(Array.Empty<FindingContract>(), 0));
+        Assert.Equal(0.0, ArchitectureDesignEngine.CalculateQualityScore(findings.Concat(findings), 100));
+        findings.ForEach(f => f.ConfidenceScore = 0.5);
+        Assert.Equal(95.5, ArchitectureDesignEngine.CalculateQualityScore(findings, 10_000));
+    }
+
+    [Fact]
+    public void EvaluateRules_RanksRiskiestFunctionsFirst()
+    {
+        var response = new AnalysisResponse
+        {
+            Files =
+            {
+                new FileAstSummaryModel
+                {
+                    FilePath = "a.cs",
+                    Methods =
+                    {
+                        new MethodMetricModel { Name = "Simple", CyclomaticComplexity = 2 },
+                        new MethodMetricModel { Name = "Complex", ClassName = "K", CyclomaticComplexity = 25 },
+                        new MethodMetricModel { Name = "Dense", CyclomaticComplexity = 12, RiskLevel = "critical" }
+                    }
+                }
+            }
+        };
+        new ArchitectureDesignEngine().EvaluateRules(response, null);
+
+        Assert.Equal(new[] { "Dense", "K.Complex", "Simple" }, response.Metrics.HotspotFunctions.Select(f => f.Function));
+        Assert.Equal(new[] { "critical", "high", "low" }, response.Metrics.HotspotFunctions.Select(f => f.RiskLevel));
+    }
+
+    [Fact]
+    public void LocalStaticAnalyzer_CountsLogicalOperatorsAndDoesNotClaimAst()
+    {
+        var response = new LocalStaticAnalyzer().AnalyzeFiles(new[]
+        {
+            new SafeSourceFile("a.cs", "class A {\n  public int F(int a, int b) {\n    if (a > 0 && b > 0 || a < 5) { return 1; }\n    return 2;\n  }\n}", 100)
+        });
+        Assert.Equal(4, response.Metrics.MaxCyclomaticComplexity);
+        Assert.False(response.LanguageInventory[0].AstSupported);
+    }
 }

@@ -141,6 +141,44 @@ public class MethodMetricModel
 
     [JsonPropertyName("parameter_count")]
     public int ParameterCount { get; set; }
+
+    [JsonPropertyName("halstead_volume")]
+    public double HalsteadVolume { get; set; }
+
+    /// <summary>low, moderate, high or critical; empty when the engine does not rate functions.</summary>
+    [JsonPropertyName("risk_level")]
+    public string RiskLevel { get; set; } = string.Empty;
+}
+
+/// <summary>One row of the "riskiest functions" list; stored with the metrics so history can show it.</summary>
+public class FunctionHotspotModel
+{
+    [JsonPropertyName("function")]
+    public string Function { get; set; } = string.Empty;
+
+    [JsonPropertyName("file_path")]
+    public string FilePath { get; set; } = string.Empty;
+
+    [JsonPropertyName("start_line")]
+    public int StartLine { get; set; }
+
+    [JsonPropertyName("line_count")]
+    public int LineCount { get; set; }
+
+    [JsonPropertyName("cyclomatic_complexity")]
+    public int CyclomaticComplexity { get; set; }
+
+    [JsonPropertyName("nesting_depth")]
+    public int NestingDepth { get; set; }
+
+    [JsonPropertyName("parameter_count")]
+    public int ParameterCount { get; set; }
+
+    [JsonPropertyName("halstead_volume")]
+    public double HalsteadVolume { get; set; }
+
+    [JsonPropertyName("risk_level")]
+    public string RiskLevel { get; set; } = "low";
 }
 
 public class DependencyGraphModel

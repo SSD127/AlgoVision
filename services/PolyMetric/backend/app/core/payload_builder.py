@@ -51,10 +51,11 @@ def build_function_entry(
     loc: int,
     start_line: int = 1,
     end_line: int = 1,
+    halstead_volume: float = 0.0,
 ) -> dict:
     # Tek bir fonksiyon için metrik kaydı oluşturur
     # Risk seviyesini otomatik hesaplayıp sayısal skora çevirir
-    risk = calculate_risk_level(cyclomatic_complexity, halstead_score)
+    risk = calculate_risk_level(cyclomatic_complexity, halstead_volume)
     return {
         "file_path": file_path,
         "function_name": function_name,

@@ -90,7 +90,7 @@ public class ArchitectureDesignEngine
 
             foreach (var m in file.Methods)
             {
-                if (m.CyclomaticComplexity >= 10)
+                if (m.CyclomaticComplexity > 10)
                 {
                     AddFinding(
                         "Complexity",
@@ -102,7 +102,7 @@ public class ArchitectureDesignEngine
                         m.StartLine,
                         m.EndLine,
                         $"McCabe={m.CyclomaticComplexity}, Lines={m.LineCount}, Nesting={m.NestingDepth}",
-                        m.CyclomaticComplexity >= 20 ? "High" : "Medium",
+                        m.CyclomaticComplexity > 50 ? "Critical" : m.CyclomaticComplexity > 20 ? "High" : "Medium",
                         "High",
                         0.93,
                         "Erken dönüş (early return), yardımcı metotlara bölme veya Strategy deseni ile dallanmaları azaltın.",
@@ -184,8 +184,18 @@ public class ArchitectureDesignEngine
             }
         }
 
-        // 3. Quality score computation
-        double penalty = analysis.Findings.Sum(f => f.Severity switch
+        analysis.Metrics.QualityScore = CalculateQualityScore(analysis.Findings, analysis.Metrics.TotalLines);
+        analysis.Metrics.HotspotFunctions = RankFunctions(analysis.Files);
+    }
+
+    /// <summary>
+    /// 100 minus the weighted findings per 1000 lines, so a large project is not penalised for its size.
+    /// Each finding counts by severity (Critical 15, High 9, Medium 4.5, Low 1.5) times its detection confidence.
+    /// Projects under 1000 lines are treated as 1000 lines.
+    /// </summary>
+    public static double CalculateQualityScore(IEnumerable<FindingContract> findings, int totalLines)
+    {
+        var weighted = findings.Sum(f => f.ConfidenceScore * f.Severity switch
         {
             "Critical" => 15.0,
             "High" => 9.0,
@@ -193,8 +203,32 @@ public class ArchitectureDesignEngine
             "Low" => 1.5,
             _ => 0.5
         });
-        analysis.Metrics.QualityScore = Math.Round(Math.Clamp(100.0 - penalty, 10.0, 100.0), 1);
+        return Math.Round(Math.Clamp(100.0 - weighted / Math.Max(1.0, totalLines / 1000.0), 0.0, 100.0), 1);
     }
+
+    private const int MaxHotspotFunctions = 100;
+    private static readonly string[] RiskLevels = { "low", "moderate", "high", "critical" };
+
+    private static List<FunctionHotspotModel> RankFunctions(IEnumerable<FileAstSummaryModel> files) =>
+        files.SelectMany(file => file.Methods.Select(m => new FunctionHotspotModel
+            {
+                Function = m.ClassName == null ? m.Name : $"{m.ClassName}.{m.Name}",
+                FilePath = file.FilePath,
+                StartLine = m.StartLine,
+                LineCount = m.LineCount,
+                CyclomaticComplexity = m.CyclomaticComplexity,
+                NestingDepth = m.NestingDepth,
+                ParameterCount = m.ParameterCount,
+                HalsteadVolume = m.HalsteadVolume,
+                // The local analyzer has no Halstead per function, so only the McCabe bands apply there.
+                RiskLevel = m.RiskLevel.Length > 0 ? m.RiskLevel
+                    : m.CyclomaticComplexity > 50 ? "critical" : m.CyclomaticComplexity > 20 ? "high" : m.CyclomaticComplexity > 10 ? "moderate" : "low"
+            }))
+            .OrderByDescending(f => Array.IndexOf(RiskLevels, f.RiskLevel))
+            .ThenByDescending(f => f.CyclomaticComplexity)
+            .ThenByDescending(f => f.HalsteadVolume)
+            .Take(MaxHotspotFunctions)
+            .ToList();
 
     private static void EvaluateContentHeuristics(
         FileAstSummaryModel file,

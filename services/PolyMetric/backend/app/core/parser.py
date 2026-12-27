@@ -24,7 +24,7 @@ Kullanim:
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from typing import Any, Iterable
 
@@ -50,12 +50,10 @@ _PYTHON_OPERAND_TYPES: set[str] = {
 _BRANCH_TYPES: set[str] = {
     "if_statement",
     "elif_clause",
-    "match_statement",
-    "case_clause",
     "except_clause",
     "conditional_expression",
     "assert_statement",
-    "with_statement",
+    "if_clause",
 }
 
 _LOOP_TYPES: set[str] = {
@@ -117,9 +115,71 @@ def _location(node: Any) -> dict:
     }
 
 
+def _is_extra_decision(node: Any) -> bool:
+    """
+    if/dongu disindaki McCabe karar noktalari (tum diller icin ortak):
+      - kosullardaki && || and or operatorleri
+      - her `case` etiketi (default ve `case _` haric; switch'in kendisi sayilmaz)
+      - C# switch expression kollari (`_` haric)
+    """
+    parent = node.parent
+    if node.type in {"&&", "||"}:
+        # C++'ta `T&&` bir referans turudur; yalnizca ikili ifadedeki operator sayilir
+        return parent is not None and parent.type == "binary_expression"
+    if node.type in {"and", "or"}:
+        return parent is not None and parent.type == "boolean_operator"
+    if node.type == "case":
+        pattern = node.next_named_sibling
+        return pattern is None or _node_text(pattern).strip() != "_"
+    if node.type == "switch_expression_arm":
+        return node.child_count > 0 and _node_text(node.children[0]).strip() != "_"
+    return False
+
+
+# Ic ice derinligi artiran yapilar
+_NESTING_TYPES: set[str] = {
+    "if_statement", "for_statement", "foreach_statement", "for_in_statement", "enhanced_for_statement",
+    "for_range_loop", "while_statement", "do_statement", "switch_statement", "switch_expression",
+    "match_statement", "try_statement",
+}
+
+
+def _nesting_depth(node: Any, stop_types: set[str], depth: int = 0) -> int:
+    """En derin kontrol yapisi; `else if` zinciri tek seviye sayilir."""
+    deepest = depth
+    for child in node.children:
+        if child.type in stop_types:
+            continue
+        is_else_if = child.type == "if_statement" and node.type in {"if_statement", "else_clause"}
+        deeper = child.type in _NESTING_TYPES and not is_else_if
+        deepest = max(deepest, _nesting_depth(child, stop_types, depth + 1 if deeper else depth))
+    return deepest
+
+
+def _parameter_count(params_node: Any | None) -> int:
+    """Parametre listesindeki virgullerle ayrilmis bolumleri sayar; self/cls/this ve C'nin `void`i haric."""
+    if params_node is None:
+        return 0
+    count, segment = 0, []
+    for child in params_node.children:
+        if child.type == ",":
+            count += _is_real_parameter(segment)
+            segment = []
+        elif child.is_named and child.type != "comment":
+            segment.append(child)
+    return count + _is_real_parameter(segment)
+
+
+def _is_real_parameter(segment: list[Any]) -> int:
+    if not segment or segment[0].type in {"keyword_separator", "positional_separator"}:
+        return 0
+    text = " ".join(_node_text(part) for part in segment).strip()
+    return 0 if text in {"self", "cls", "void"} or text.startswith("this:") else 1
+
+
 def _walk_for_halstead(node: Any, counts: _HalsteadCounts) -> None:
-    # Yorumlari ve docstring'leri sayma kapsami disinda tut
-    if node.type == "comment":
+    # Yorumlari, docstring'leri ve ayrica olculen ic fonksiyonlari kapsam disinda tut
+    if node.type in {"comment", "function_definition"}:
         return
 
     # Operandler: atomik kod birimleri (identifier, sayi, string vs.)
@@ -142,7 +202,10 @@ def _walk_for_halstead(node: Any, counts: _HalsteadCounts) -> None:
 
 
 def _count_branches_loops_returns(node: Any) -> tuple[int, int, int]:
-    branch = 1 if node.type in _BRANCH_TYPES else 0
+    # Ic fonksiyonlar kendi kaydinda olculur; burada sayilirsa iki kez sayilmis olur
+    if node.type == "function_definition":
+        return 0, 0, 0
+    branch = 1 if node.type in _BRANCH_TYPES or _is_extra_decision(node) else 0
     loop = 1 if node.type in _LOOP_TYPES else 0
     ret = 1 if node.type == "return_statement" else 0
     for child in node.children:
@@ -218,9 +281,11 @@ def _build_function_entry(node: Any, content: str, file_id_prefix: str) -> dict:
     name = _function_name(node)
     return {
         "name": name,
-        "qualified_name": name,
+        "qualified_name": _qualified_name(node, name, {"class_definition"}),
         "kind": "function",
         "parameters": _parameters(node),
+        "parameter_count": _parameter_count(node.child_by_field_name("parameters")),
+        "nesting_depth": _nesting_depth(body_node, {"function_definition"}) if body_node is not None else 0,
         "branch_count": branch,
         "loop_count": loop,
         "return_count": ret,
@@ -316,6 +381,7 @@ def parse_python_file(file_path: str, content: str) -> dict:
         "language": "python",
         "encoding": "utf-8",
         "parser": "tree-sitter-python",
+        "has_syntax_error": root.has_error,
         "summary": {
             "loc_total": loc_total,
             "loc_code": loc_code,
@@ -400,6 +466,8 @@ class LanguageSpec:
     loop_types: set[str]
     return_types: set[str]
     comment_prefixes: tuple[str, ...]
+    # Bir paketteki farkli lehceler icin (TSX) disari raporlanan dil adi
+    reported_as: str | None = None
 
 
 _COMMON_OPERAND_TYPES: set[str] = {
@@ -444,7 +512,7 @@ _LANGUAGE_SPECS: dict[str, LanguageSpec] = {
         function_types={"method_declaration", "constructor_declaration"},
         class_types={"class_declaration", "interface_declaration", "enum_declaration", "record_declaration"},
         import_types={"import_declaration"},
-        branch_types={"if_statement", "switch_expression", "switch_statement", "catch_clause", "ternary_expression"},
+        branch_types={"if_statement", "catch_clause", "ternary_expression"},
         loop_types={"for_statement", "enhanced_for_statement", "while_statement", "do_statement"},
         return_types={"return_statement"},
         comment_prefixes=("//", "/*", "*"),
@@ -463,7 +531,7 @@ _LANGUAGE_SPECS: dict[str, LanguageSpec] = {
         },
         class_types={"class_declaration"},
         import_types={"import_statement", "export_statement", "call_expression"},
-        branch_types={"if_statement", "switch_statement", "catch_clause", "ternary_expression"},
+        branch_types={"if_statement", "catch_clause", "ternary_expression"},
         loop_types={"for_statement", "for_in_statement", "while_statement", "do_statement"},
         return_types={"return_statement"},
         comment_prefixes=("//", "/*", "*"),
@@ -478,11 +546,10 @@ _LANGUAGE_SPECS: dict[str, LanguageSpec] = {
             "function_declaration",
             "arrow_function",
             "method_definition",
-            "method_signature",
         },
         class_types={"class_declaration", "interface_declaration", "enum_declaration", "type_alias_declaration"},
         import_types={"import_statement", "export_statement", "call_expression"},
-        branch_types={"if_statement", "switch_statement", "catch_clause", "ternary_expression"},
+        branch_types={"if_statement", "catch_clause", "ternary_expression"},
         loop_types={"for_statement", "for_in_statement", "while_statement", "do_statement"},
         return_types={"return_statement"},
         comment_prefixes=("//", "/*", "*"),
@@ -496,7 +563,7 @@ _LANGUAGE_SPECS: dict[str, LanguageSpec] = {
         function_types={"function_definition"},
         class_types={"struct_specifier", "union_specifier", "enum_specifier"},
         import_types={"preproc_include"},
-        branch_types={"if_statement", "switch_statement", "case_statement", "conditional_expression"},
+        branch_types={"if_statement", "catch_clause", "conditional_expression"},
         loop_types={"for_statement", "while_statement", "do_statement"},
         return_types={"return_statement"},
         comment_prefixes=("//", "/*", "*"),
@@ -507,11 +574,11 @@ _LANGUAGE_SPECS: dict[str, LanguageSpec] = {
         language_function="language",
         parser_name="tree-sitter-cpp",
         grammar_version="tree-sitter-cpp:bundled",
-        function_types={"function_definition", "declaration"},
+        function_types={"function_definition"},
         class_types={"class_specifier", "struct_specifier", "union_specifier", "enum_specifier"},
         import_types={"preproc_include"},
-        branch_types={"if_statement", "switch_statement", "case_statement", "conditional_expression"},
-        loop_types={"for_statement", "while_statement", "do_statement", "range_based_for_statement"},
+        branch_types={"if_statement", "catch_clause", "conditional_expression"},
+        loop_types={"for_statement", "while_statement", "do_statement", "for_range_loop"},
         return_types={"return_statement"},
         comment_prefixes=("//", "/*", "*"),
     ),
@@ -524,12 +591,17 @@ _LANGUAGE_SPECS: dict[str, LanguageSpec] = {
         function_types={"method_declaration", "constructor_declaration", "local_function_statement"},
         class_types={"class_declaration", "interface_declaration", "struct_declaration", "enum_declaration", "record_declaration"},
         import_types={"using_directive"},
-        branch_types={"if_statement", "switch_statement", "switch_expression", "catch_clause", "conditional_expression"},
+        branch_types={"if_statement", "catch_clause", "conditional_expression"},
         loop_types={"for_statement", "foreach_statement", "while_statement", "do_statement"},
         return_types={"return_statement"},
         comment_prefixes=("//", "/*", "*"),
     ),
 }
+
+# JSX iceren TypeScript ayri bir gramer ister; sonuclar yine "typescript" olarak raporlanir
+_LANGUAGE_SPECS["tsx"] = replace(
+    _LANGUAGE_SPECS["typescript"], language="tsx", language_function="language_tsx", reported_as="typescript"
+)
 
 GRAMMAR_VERSIONS: dict[str, str] = {
     "python": GRAMMAR_VERSION_PYTHON,
@@ -637,8 +709,8 @@ def _generic_parameters(node: Any) -> list[dict]:
     return params
 
 
-def _walk_for_halstead_with_spec(node: Any, counts: _HalsteadCounts) -> None:
-    if node.type == "comment":
+def _walk_for_halstead_with_spec(node: Any, counts: _HalsteadCounts, nested_functions: set[str]) -> None:
+    if node.type in {"comment", "line_comment", "block_comment"} or node.type in nested_functions:
         return
     if node.type in _COMMON_OPERAND_TYPES:
         text = _node_text(node)
@@ -652,11 +724,14 @@ def _walk_for_halstead_with_spec(node: Any, counts: _HalsteadCounts) -> None:
             counts.operators_unique.add(text)
         return
     for child in node.children:
-        _walk_for_halstead_with_spec(child, counts)
+        _walk_for_halstead_with_spec(child, counts, nested_functions)
 
 
 def _count_control_flow(node: Any, spec: LanguageSpec) -> tuple[int, int, int]:
-    branch = 1 if node.type in spec.branch_types else 0
+    # Ic fonksiyonlar kendi kaydinda olculur; burada sayilirsa iki kez sayilmis olur
+    if node.type in spec.function_types:
+        return 0, 0, 0
+    branch = 1 if node.type in spec.branch_types or _is_extra_decision(node) else 0
     loop = 1 if node.type in spec.loop_types else 0
     ret = 1 if node.type in spec.return_types else 0
     for child in node.children:
@@ -667,14 +742,46 @@ def _count_control_flow(node: Any, spec: LanguageSpec) -> tuple[int, int, int]:
     return branch, loop, ret
 
 
-def _body_or_self(node: Any) -> Any:
-    return node.child_by_field_name("body") or node
+def _parameters_node(node: Any) -> Any | None:
+    params = node.child_by_field_name("parameters")
+    if params is None:
+        # C/C++: liste, declarator'in icindedir
+        declarator = node.child_by_field_name("declarator")
+        params = _find_first_descendant(declarator, {"parameter_list"}) if declarator is not None else None
+    return params
+
+
+def _declared_namespaces(root: Any, spec: LanguageSpec) -> dict[str, list[str]]:
+    """C# namespace / Java package -> bu dosyada tanimlanan turler. Diger dillerde bos."""
+    if spec.language not in {"csharp", "java"}:
+        return {}
+    package = next(_iter_descendants(root, {"package_declaration", "file_scoped_namespace_declaration"}), None)
+    default = ""
+    if package is not None:
+        name_node = package.child_by_field_name("name") or next(iter(package.named_children), None)
+        default = _node_text(name_node) if name_node is not None else ""
+    declared: dict[str, list[str]] = {}
+    for cls in _iter_descendants(root, spec.class_types):
+        parts: list[str] = []
+        current = cls.parent
+        while current is not None:
+            if current.type == "namespace_declaration":
+                parts.insert(0, _node_text(current.child_by_field_name("name")))
+            current = current.parent
+        declared.setdefault(".".join(parts) or default, []).append(_generic_class_name(cls))
+    return declared
+
+
+def _type_references(root: Any, spec: LanguageSpec) -> list[str]:
+    if spec.language not in {"csharp", "java"}:
+        return []
+    return sorted({_node_text(n) for n in _iter_descendants(root, {"identifier", "type_identifier"})})
 
 
 def _build_generic_function_entry(node: Any, content: str, file_id_prefix: str, spec: LanguageSpec) -> dict:
-    body_node = _body_or_self(node)
+    body_node = node.child_by_field_name("body")
     counts = _HalsteadCounts()
-    _walk_for_halstead_with_spec(body_node, counts)
+    _walk_for_halstead_with_spec(body_node, counts, spec.function_types)
     branch, loop, ret = _count_control_flow(body_node, spec)
 
     start_line = body_node.start_point[0] + 1
@@ -687,6 +794,10 @@ def _build_generic_function_entry(node: Any, content: str, file_id_prefix: str, 
         "qualified_name": qualified,
         "kind": "function",
         "parameters": _generic_parameters(node),
+        "parameter_count": (
+            1 if node.child_by_field_name("parameter") is not None else _parameter_count(_parameters_node(node))
+        ),
+        "nesting_depth": _nesting_depth(body_node, spec.function_types),
         "branch_count": branch,
         "loop_count": loop,
         "return_count": ret,
@@ -731,7 +842,7 @@ def _generic_import_entry(node: Any, spec: LanguageSpec) -> dict | None:
     module = "?"
     kind = "import"
 
-    if spec.language in {"javascript", "typescript"}:
+    if spec.language in {"javascript", "typescript", "tsx"}:
         if node.type == "call_expression" and not text.startswith("require"):
             return None
         module = _extract_quoted_or_bracketed_module(text) or "?"
@@ -743,7 +854,7 @@ def _generic_import_entry(node: Any, spec: LanguageSpec) -> dict | None:
         module = _extract_quoted_or_bracketed_module(text) or "?"
         kind = "include"
     elif spec.language == "csharp":
-        module = text.removeprefix("using").strip().rstrip(";").strip()
+        module = text.removeprefix("global").strip().removeprefix("using").strip().removeprefix("static ").strip().rstrip(";").strip()
         if "=" in module:
             module = module.split("=", 1)[1].strip()
         kind = "using"
@@ -777,6 +888,8 @@ def parse_generic_file(file_path: str, content: str, spec: LanguageSpec) -> dict
     functions = [
         _build_generic_function_entry(fn, content, file_id_prefix, spec)
         for fn in _iter_descendants(root, spec.function_types)
+        # Govdesi olmayan bildirimler (arayuz, abstract) olculecek kod icermez
+        if fn.child_by_field_name("body") is not None
     ]
     classes = [
         _build_generic_class_entry(cls, file_id_prefix, spec)
@@ -792,9 +905,12 @@ def parse_generic_file(file_path: str, content: str, spec: LanguageSpec) -> dict
     lines = content.splitlines()
     return {
         "file_path": file_path,
-        "language": spec.language,
+        "language": spec.reported_as or spec.language,
         "encoding": "utf-8",
         "parser": spec.parser_name,
+        "has_syntax_error": root.has_error,
+        "namespaces": _declared_namespaces(root, spec),
+        "type_references": _type_references(root, spec),
         "summary": {
             "loc_total": len(lines),
             "loc_code": _loc_code_for_language(content, spec.comment_prefixes),

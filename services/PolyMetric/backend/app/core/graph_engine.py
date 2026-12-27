@@ -4,9 +4,11 @@ graph_engine.py — Bağımlılık Haritalama ve Grafik Analiz Motoru
 """
 
 import networkx as nx                               # Grafik veri yapısı ve algoritmaları (yönlü grafik, döngü tespiti vb.)
-from pathlib import PurePosixPath
-from typing import List, Dict, Set, Tuple, Optional  # Python tip belirtme araçları (kodun okunabilirliği için)
+from typing import List, Dict, Set, Tuple  # Python tip belirtme araçları (kodun okunabilirliği için)
 from dataclasses import dataclass, field             # Veri sınıfı tanımlama aracı (otomatik __init__, __repr__ üretir)
+
+from app.core.dependency_resolver import resolve_dependencies
+
 
 @dataclass
 class CycleInfo:
@@ -80,56 +82,6 @@ class GraphAnalyzer:
         self._graph: nx.DiGraph = nx.DiGraph()      # Boş bir yönlü grafik oluştur
         self._project_files: Set[str] = set()        # Proje dosyalarını tutacak küme
 
-    def _match_project_file(self, candidates: list[str]) -> str | None:
-        normalized_candidates = [candidate.lstrip("./") for candidate in candidates if candidate]
-        for candidate in normalized_candidates:
-            if candidate in self._project_files:
-                return candidate
-        for project_file in self._project_files:
-            if any(project_file.endswith(f"/{candidate}") or project_file == candidate for candidate in normalized_candidates):
-                return project_file
-        return None
-
-    def _dependency_candidates(self, source: str, language: str, module: str) -> list[str]:
-        source_dir = PurePosixPath(source).parent
-
-        if language == "python":
-            return [module.replace(".", "/") + ".py"]
-
-        if language in {"javascript", "typescript"}:
-            extensions = [".js", ".ts", ".jsx", ".tsx"]
-            base = PurePosixPath(module)
-            if module.startswith("."):
-                base = source_dir / module
-            base_text = str(base).lstrip("./")
-            if PurePosixPath(base_text).suffix:
-                return [base_text]
-            return [base_text + ext for ext in extensions] + [
-                f"{base_text}/index{ext}" for ext in extensions
-            ]
-
-        if language == "java":
-            return [module.replace(".", "/") + ".java"]
-
-        if language == "csharp":
-            return [module.replace(".", "/") + ".cs", module.split(".")[-1] + ".cs"]
-
-        if language in {"c", "cpp"}:
-            include_path = PurePosixPath(module)
-            if not include_path.is_absolute():
-                include_path = source_dir / include_path
-            return [str(include_path).lstrip("./"), module]
-
-        return [module]
-
-    def _resolve_dependency_target(self, source: str, language: str, module: str) -> tuple[str, str]:
-        candidates = self._dependency_candidates(source, language, module)
-        matched = self._match_project_file(candidates)
-        if matched:
-            return matched, "project"
-        return module, "external"
-
-   
     def build_graph(self, parsed_files: List[dict]):
         """Parser (Tree-sitter) çıktılarından bağımlılık grafiğini oluşturur.
         """
@@ -147,24 +99,15 @@ class GraphAnalyzer:
             # Kaynak dosyayı grafiğe düğüm olarak ekle
             self._graph.add_node(source, type="project", language=language)
 
-            # Bu dosyanın tüm import'larını tara
-            for imp in pf.get("imports", []):
-                # Import bilgisinden modül adını çıkar
-                module = imp.get("module") if isinstance(imp, dict) else None
+        # Dile göre çözülen proje içi bağımlılıklar: "source, target içindeki bir tanımı kullanıyor"
+        for source, target in resolve_dependencies(parsed_files):
+            self._graph.add_edge(source, target, relation_type="import")
 
-                # Geçersiz veya bilinmeyen modülleri atla
-                if not module or module == "?":
-                    continue
-
-                target, node_type = self._resolve_dependency_target(source, language, module)
-
-                # Hedef düğümü grafiğe ekle (eğer henüz eklenmemişse)
-                if not self._graph.has_node(target):
-                    self._graph.add_node(target, type=node_type, language="unknown")
-
-                # Kaynak → Hedef yönünde kenar (ok) ekle
-                # Bu kenar "source dosyası, target dosyasını import ediyor" anlamına gelir
-                self._graph.add_edge(source, target, relation_type="import")
+    def load_edges(self, nodes, edges) -> None:
+        """Hazır düğüm ve kenarlardan (ör. klasör düzeyinde toplanmış) grafik kurar."""
+        self._graph.clear()
+        self._graph.add_nodes_from(nodes, type="project")
+        self._graph.add_edges_from(edges, relation_type="import")
 
     # ─────────────────────────────────────────
     # ADIM 2: Döngüsel Bağımlılık Tespiti
@@ -174,16 +117,19 @@ class GraphAnalyzer:
     def find_cycles(self) -> List[CycleInfo]:
         """Grafikteki tüm döngüsel bağımlılıkları (circular dependencies) tespit eder.
         """
-        try:
-            # NetworkX'in simple_cycles fonksiyonu ile tüm basit döngüleri bul
-            # Basit döngü: aynı düğümden iki kez geçmeyen kapalı yol
-            raw_cycles = list(nx.simple_cycles(self._graph))
-        except Exception:
-            # Grafik boş veya hatalıysa boş liste döndür
-            raw_cycles = []
-
-        # Ham döngü verilerini CycleInfo nesnelerine dönüştür
-        return [CycleInfo(nodes=cycle) for cycle in raw_cycles]
+        # Tüm basit döngüleri listelemek büyük grafiklerde üstel sürer. Bunun yerine karşılıklı
+        # erişilebilen her düğüm grubu (SCC) için bir en kısa döngü raporlanır.
+        cycles = []
+        for component in nx.strongly_connected_components(self._graph):
+            if len(component) < 2:
+                continue
+            group = self._graph.subgraph(component)
+            shortest = min(
+                (nx.shortest_path(group, target, source) for source, target in group.edges()),
+                key=lambda path: (len(path), path),
+            )
+            cycles.append(CycleInfo(nodes=shortest))
+        return sorted(cycles, key=lambda c: c.nodes)
 
     # ─────────────────────────────────────────
     # ADIM 3: Mimari Metrik Hesaplama

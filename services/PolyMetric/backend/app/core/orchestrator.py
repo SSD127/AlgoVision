@@ -28,6 +28,7 @@ from app.core.parser import (
     get_grammar_version_summary,
     parse_file,
 )
+from app.core.dependency_resolver import resolve_dependencies
 from app.core.payload_builder import (
     build_analysis_payload,
     build_dependency_entry,
@@ -82,6 +83,24 @@ def run_parser(files: list[dict]) -> tuple[list[dict], list[dict]]:
 # ---------------------------------------------------------------------------
 # Faz 3: Metrik hesaplama — gerçek McCabe ve Halstead Effort
 # ---------------------------------------------------------------------------
+
+def halstead_volume(
+    unique_operators: int,
+    total_operators: int,
+    unique_operands: int,
+    total_operands: int,
+) -> float:
+    """Halstead hacmi: V = N * log2(n)."""
+    vocabulary = unique_operators + unique_operands
+    return (total_operators + total_operands) * math.log2(vocabulary) if vocabulary > 1 else 0.0
+
+
+def function_volume(fn: dict) -> float:
+    return halstead_volume(
+        fn.get("unique_operators", 0), fn.get("total_operators", 0),
+        fn.get("unique_operands", 0), fn.get("total_operands", 0),
+    )
+
 
 def _halstead_effort(
     unique_operators: int,
@@ -161,6 +180,7 @@ def run_metrics(parsed_files: list[dict]) -> tuple[list[dict], list[dict]]:
                 loc=fn.get("executable_lines", 0),
                 start_line=max(int(location.get("start_line", 1) or 1), 1),
                 end_line=max(int(location.get("end_line", 1) or 1), 1),
+                halstead_volume=function_volume(fn),
             ))
             file_cc_total += cc
 
@@ -188,23 +208,10 @@ def run_dependency_scan(parsed_files: list[dict]) -> list[dict]:
     parser.py imports[] formatı:
         {"kind": "import"|"from_import", "module": "...", "raw_text": "...", "location": {...}}
     """
-    path_index = {pf["file_path"] for pf in parsed_files}
-    deps: list[dict] = []
-    for pf in parsed_files:
-        source_path = pf["file_path"]
-        for imp in pf.get("imports", []):
-            module = imp.get("module") if isinstance(imp, dict) else None
-            if not module or module == "?":
-                continue
-            # "utils.helper" → "utils/helper.py" dönüşümü
-            candidate = module.replace(".", "/") + ".py"
-            if candidate in path_index:
-                deps.append(build_dependency_entry(
-                    source_path=source_path,
-                    target_path=candidate,
-                    dependency_type="import",
-                ))
-    return deps
+    return [
+        build_dependency_entry(source_path=source, target_path=target, dependency_type="import")
+        for source, target in resolve_dependencies(parsed_files)
+    ]
 
 
 # ---------------------------------------------------------------------------

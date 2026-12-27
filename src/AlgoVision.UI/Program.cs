@@ -28,6 +28,9 @@ internal static class Program
 
         var services = ConfigureServices();
 
+        // Start PolyMetric while the user signs in; analysis falls back to the local analyzer if this fails.
+        _ = Task.Run(() => services.GetRequiredService<IPolyMetricClient>().CheckHealthAsync());
+
         try
         {
             using var scope = services.CreateScope();
@@ -69,7 +72,11 @@ internal static class Program
         services.AddScoped<ProjectAnalysisManager>();
         services.AddScoped<IdeaSessionManager>();
 
-        services.AddSingleton<IPolyMetricClient>(_ => new PolyMetricHttpClient());
+        // An explicit URL means the user runs the service themselves.
+        services.AddSingleton<IPolyMetricClient>(_ =>
+            string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("ALGOVISION_POLYMETRIC_URL"))
+                ? new ManagedPolyMetricClient()
+                : new PolyMetricHttpClient());
         services.AddSingleton<IAssistantService>(_ => new AIService());
         services.AddSingleton<ReportingService>();
 

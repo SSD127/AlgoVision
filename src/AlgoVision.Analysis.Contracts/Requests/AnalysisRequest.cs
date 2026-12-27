@@ -10,21 +10,13 @@ public class AnalysisRequest
     [JsonPropertyName("source_location")]
     public string SourceLocation { get; set; } = string.Empty;
 
-    [JsonPropertyName("max_file_size_bytes")]
-    public long MaxFileSizeBytes { get; set; } = 1_048_576;
-
-    [JsonPropertyName("max_total_files")]
-    public int MaxTotalFiles { get; set; } = 500;
-
-    [JsonPropertyName("include_ast")]
-    public bool IncludeAst { get; set; } = true;
-
-    [JsonPropertyName("include_metrics")]
-    public bool IncludeMetrics { get; set; } = true;
-
-    [JsonPropertyName("include_dependency_graph")]
-    public bool IncludeDependencyGraph { get; set; } = true;
-
-    [JsonPropertyName("include_security")]
-    public bool IncludeSecurity { get; set; } = true;
+    /// <summary>
+    /// Source files already read and checked by AlgoVision. The service never reads the disk or the network itself.
+    /// </summary>
+    [JsonPropertyName("files")]
+    public List<SourceFileModel> Files { get; set; } = new();
 }
+
+public record SourceFileModel(
+    [property: JsonPropertyName("path")] string Path,
+    [property: JsonPropertyName("content")] string Content);

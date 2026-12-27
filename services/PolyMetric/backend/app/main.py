@@ -21,6 +21,7 @@ from fastapi import FastAPI, Header, HTTPException, Query, status
 from pydantic import ValidationError
 from requests import RequestException
 
+from app.algovision import ENGINE_VERSION, LANGUAGE_NAMES, router as algovision_router
 from app.config import get_settings
 from app.schemas import (
     AnalysisResult,
@@ -39,6 +40,7 @@ settings = get_settings()
 
 # FastAPI uygulaması — uygulama adı ve debug modu config'den okunur
 app = FastAPI(title=settings.app_name, debug=settings.app_debug)
+app.include_router(algovision_router)
 
 
 # ---------------------------------------------------------------------------
@@ -69,9 +71,15 @@ def ensure_internal_access(x_internal_api_key: str | None) -> None:
 # ---------------------------------------------------------------------------
 
 @app.get("/health")
-def health() -> dict[str, str]:
+def health() -> dict:
     # Uygulamanın ayakta olduğunu ve hangi ortamda çalıştığını döndürür
-    return {"status": "ok", "env": settings.app_env}
+    return {
+        "status": "ok",
+        "env": settings.app_env,
+        "engine": "PolyMetric",
+        "version": ENGINE_VERSION,
+        "supported_languages": sorted(set(LANGUAGE_NAMES.values())),
+    }
 
 
 # ---------------------------------------------------------------------------

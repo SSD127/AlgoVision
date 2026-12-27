@@ -22,7 +22,7 @@ public class PolyMetricHttpClient : IPolyMetricClient
                        ?? Environment.GetEnvironmentVariable("ALGOVISION_POLYMETRIC_URL")
                        ?? "http://127.0.0.1:8000").TrimEnd('/');
         _httpClient = httpClient ?? new HttpClient();
-        _httpClient.Timeout = TimeSpan.FromSeconds(15);
+        _httpClient.Timeout = TimeSpan.FromSeconds(60);
     }
 
     public async Task<PolyMetricHealthResponse?> CheckHealthAsync(CancellationToken cancellationToken = default)

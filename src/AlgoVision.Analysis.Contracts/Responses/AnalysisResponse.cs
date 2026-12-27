@@ -38,6 +38,9 @@ public class CodeMetricsSummaryModel
     [JsonPropertyName("hotspot_files")]
     public List<string> HotspotFiles { get; set; } = new();
 
+    [JsonPropertyName("hotspot_functions")]
+    public List<FunctionHotspotModel> HotspotFunctions { get; set; } = new();
+
     [JsonPropertyName("quality_score")]
     public double QualityScore { get; set; } = 100.0;
 }

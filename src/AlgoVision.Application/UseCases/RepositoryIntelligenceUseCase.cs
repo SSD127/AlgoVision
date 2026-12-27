@@ -33,19 +33,13 @@ public class RepositoryIntelligenceUseCase
         if (string.IsNullOrWhiteSpace(command.SourceLocation))
             throw new ValidationException("Analiz kaynağı (klasör, ZIP yolu veya herkese açık GitHub URL) belirtilmelidir.");
 
-        List<SafeSourceFile>? safeFiles = null;
-        List<string> warnings = new();
-        string effectiveLocation = command.SourceLocation.Trim();
-        string effectiveSourceType = command.SourceType switch
-        {
-            AnalysisSourceType.ZipArchive => "zip",
-            AnalysisSourceType.GitHubPublicUrl => "github_public",
-            _ => "local_directory"
-        };
-
+        var effectiveLocation = command.SourceLocation.Trim();
+        List<SafeSourceFile> safeFiles;
+        List<string> warnings;
         if (command.SourceType == AnalysisSourceType.GitHubPublicUrl)
         {
             SourceSafetyValidator.ValidatePublicGitHubUrl(effectiveLocation);
+            (safeFiles, warnings) = await DownloadPublicGitHubZipSafelyAsync(effectiveLocation, cancellationToken);
         }
         else if (command.SourceType == AnalysisSourceType.ZipArchive)
         {
@@ -56,27 +50,31 @@ public class RepositoryIntelligenceUseCase
             (safeFiles, warnings) = SourceSafetyValidator.ReadDirectorySafely(effectiveLocation);
         }
 
-        // 1. Prefer remote PolyMetric service when available
-        AnalysisResponse? response = await _polyMetricClient.AnalyzeAsync(new AnalysisRequest
+        if (safeFiles.Count == 0)
+            throw new AnalysisServiceException("Bu kaynakta analiz edilebilecek kaynak kod dosyası bulunamadı.");
+
+        // 1. PolyMetric (Tree-sitter AST) analyzes the files that were read safely above
+        var response = await _polyMetricClient.AnalyzeAsync(new AnalysisRequest
         {
-            SourceType = effectiveSourceType,
-            SourceLocation = effectiveLocation
+            SourceType = command.SourceType switch
+            {
+                AnalysisSourceType.ZipArchive => "zip",
+                AnalysisSourceType.GitHubPublicUrl => "github_public",
+                _ => "local_directory"
+            },
+            SourceLocation = effectiveLocation,
+            Files = safeFiles.Select(f => new SourceFileModel(f.RelativePath, f.Content)).ToList()
         }, cancellationToken);
 
-        // 2. If GitHub public URL & PolyMetric offline, safely download public zip archive from GitHub default branch (HEAD) without executing any code
-        if (response == null && command.SourceType == AnalysisSourceType.GitHubPublicUrl)
+        // 2. Local analyzer when the service is unavailable
+        if (response != null)
         {
-            (safeFiles, warnings) = await DownloadPublicGitHubZipSafelyAsync(effectiveLocation, cancellationToken);
+            response.Warnings.InsertRange(0, warnings);
         }
-
-        if (response == null)
+        else
         {
-            if (safeFiles == null || safeFiles.Count == 0)
-            {
-                throw new AnalysisServiceException(
-                    "PolyMetric servisine erişilemedi ve analiz edilecek desteklenen kaynak dosya bulunamadı.");
-            }
             response = _localAnalyzer.AnalyzeFiles(safeFiles, warnings);
+            if ((_polyMetricClient as ManagedPolyMetricClient)?.UnavailableReason is { } reason) response.Warnings.Add(reason);
         }
 
         // 3. Apply deterministic Architecture & Design Engine rules on top of AST/metrics

@@ -28,19 +28,19 @@ public class LocalStaticAnalyzer
     private static readonly Regex JsClassRx = new(@"\bclass\s+([A-Za-z_][A-Za-z0-9_]*)", RegexOptions.Compiled);
     private static readonly Regex JsFuncRx = new(@"(?:\bfunction\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(([^)]*)\)|(?:const|let)\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(?:async\s+)?\(([^)]*)\)\s*=>)", RegexOptions.Compiled);
     private static readonly Regex ImportRx = new(@"^\s*(?:using\s+([A-Za-z0-9_.]+)|from\s+([A-Za-z0-9_.]+)\s+import|import\s+([A-Za-z0-9_.]+)|import\s+.*?from\s+['""]([^'""]+)['""])", RegexOptions.Compiled);
-    private static readonly Regex BranchRx = new(@"\b(if|else\s+if|elif|for|foreach|while|case|catch|except|&&|\|\||\band\b|\bor\b|\?)\b", RegexOptions.Compiled);
+    private static readonly Regex BranchRx = new(@"\b(?:if|elif|for|foreach|while|case|catch|except|and|or)\b|&&|\|\||\s\?\s", RegexOptions.Compiled);
     private static readonly Regex TokenRx = new(@"[A-Za-z_][A-Za-z0-9_]*|\d+|==|!=|<=|>=|&&|\|\||[+\-*/=<>!]", RegexOptions.Compiled);
 
     public AnalysisResponse AnalyzeFiles(IReadOnlyList<SafeSourceFile> files, IReadOnlyList<string>? initialWarnings = null)
     {
         var response = new AnalysisResponse
         {
-            EngineVersion = "AlgoVision-LocalFallback-1.0",
+            EngineVersion = "AlgoVision yerel analiz (metin kalıpları)",
             UsedRemotePolyMetric = false,
             Warnings = initialWarnings?.ToList() ?? new List<string>()
         };
 
-        response.Warnings.Add("PolyMetric Python/Tree-sitter servisi bağlı olmadığı için yerel deterministik statik analiz motoru kullanıldı.");
+        response.Warnings.Add("PolyMetric çalışmadığı için AST yerine metin kalıplarına dayanan yerel analiz kullanıldı; ölçümler yaklaşıktır.");
 
         var langStats = new Dictionary<string, (int Files, int Lines)>(StringComparer.OrdinalIgnoreCase);
 
@@ -65,7 +65,7 @@ public class LocalStaticAnalyzer
                 Language = kv.Key,
                 FileCount = kv.Value.Files,
                 LineCount = kv.Value.Lines,
-                AstSupported = full,
+                AstSupported = false,
                 MetricsSupported = full,
                 DependencySupported = full,
                 SecuritySupported = full
@@ -78,8 +78,9 @@ public class LocalStaticAnalyzer
         response.Metrics.TotalLines = response.Files.Sum(f => f.LineCount);
         if (response.Files.Count > 0)
         {
-            response.Metrics.AverageCyclomaticComplexity = Math.Round(response.Files.Average(f => f.CyclomaticComplexity), 2);
-            response.Metrics.MaxCyclomaticComplexity = response.Files.Max(f => f.CyclomaticComplexity);
+            var complexities = response.Files.SelectMany(f => f.Methods).Select(m => m.CyclomaticComplexity).DefaultIfEmpty(0).ToList();
+            response.Metrics.AverageCyclomaticComplexity = Math.Round(complexities.Average(), 2);
+            response.Metrics.MaxCyclomaticComplexity = complexities.Max();
             response.Metrics.AverageHalsteadVolume = Math.Round(response.Files.Average(f => f.HalsteadVolume), 2);
             response.Metrics.HotspotFiles = response.Files
                 .OrderByDescending(f => f.HotspotScore)
@@ -256,9 +257,10 @@ public class LocalStaticAnalyzer
             var srcMod = ModuleKey(file.FilePath);
             foreach (var imp in file.Imports)
             {
-                var target = nodes.Keys.FirstOrDefault(k =>
-                    !k.Equals(srcMod, StringComparison.OrdinalIgnoreCase) &&
-                    (imp.Contains(k, StringComparison.OrdinalIgnoreCase) || k.Contains(imp.Split('.').Last(), StringComparison.OrdinalIgnoreCase)));
+                var target = nodes.Keys
+                    .Where(k => !k.Equals(srcMod, StringComparison.OrdinalIgnoreCase) &&
+                                (imp + ".").StartsWith(k + ".", StringComparison.OrdinalIgnoreCase))
+                    .MaxBy(k => k.Length);
 
                 if (target != null && edgeSet.Add((srcMod, target)))
                 {
