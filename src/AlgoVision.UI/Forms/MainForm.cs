@@ -80,7 +80,7 @@ public class MainForm : XtraForm
         });
         _repo = new RepositoryIntelligenceControl(_services, _currentUser, finding =>
         {
-            _advisor.LoadFindingContext(finding);
+            _ = _advisor.ExplainFindingAsync(finding);
             NavigateTo("Advisor");
         });
         _reporting = new ReportingControl(_services, _currentUser);

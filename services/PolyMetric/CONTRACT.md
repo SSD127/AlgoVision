@@ -1,26 +1,22 @@
-# PolyMetric Analysis Service Contract (`services/PolyMetric`)
+# PolyMetric Servis Sözleşmesi
 
-Bu klasör, AlgoVision Birleşik Mimari Dokümanı Bölüm 6 ve Bölüm 7 doğrultusunda **bağımsız Python/FastAPI/Pydantic/Tree-sitter analiz motoru** olan `PolyMetric` servisini barındırır.
+AlgoVision, `AlgoVision.Analysis.Contracts` üzerinden bu servise HTTP/JSON ile bağlanır.
 
-## Entegrasyon Yöntemi
-- AlgoVision (.NET), `AlgoVision.Analysis.Contracts` katmanı üzerinden HTTP/JSON sözleşmesiyle PolyMetric'e bağlanır.
-- Varsayılan servis adresi: `http://127.0.0.1:8000` (yapılandırılabilir: `ALGOVISION_POLYMETRIC_URL`).
-- PolyMetric erişilebilir olmadığında AlgoVision deterministik yerel C# analiz yedek motorunu (Roslyn/yapısal regex + metrik + kural motoru) devreye sokar ve hangi motorun kullanıldığını açıkça raporlar.
+## Kurulum ve başlatma
+1. Bir kez (internet ve Python gerekir): `powershell -ExecutionPolicy Bypass -File services/PolyMetric/setup.ps1`
+2. AlgoVision açılırken servisi boş bir yerel portta kendisi başlatır, kapanınca servis de kapanır.
+3. Servisi kendiniz çalıştırıyorsanız adresini `ALGOVISION_POLYMETRIC_URL` ortam değişkeniyle verin.
 
-## Beklenen Endpoint'ler
-1. `GET /health` -> `{ "status": "ok", "engine": "PolyMetric", "version": "...", "supported_languages": [...] }`
-2. `POST /api/v1/analyze`
-   - Request JSON (`AnalysisRequest`):
-     - `source_type`: `"zip"` | `"github_public"` | `"local_directory"`
-     - `source_location`: repo URL veya dosya yolu
-     - `max_file_size_bytes`: güvenlik sınırı (kod çalıştırılmaz)
-     - `include_ast`, `include_metrics`, `include_dependency_graph`, `include_security`
-   - Response JSON (`AnalysisResponse`):
-     - `analysis_id`, `status`, `engine_version`
-     - `language_inventory`: dil bazlı dosya/satır sayıları ve destek matrisi (`ast_supported`, `metrics_supported`, `dependency_supported`, `security_supported`)
-     - `metrics`: dosya/metot bazlı McCabe, Halstead ve hotspot ölçümleri
-     - `dependency_graph`: düğümler (`nodes`), kenarlar (`edges`), döngüsel bağımlılıklar (`cycles`)
-     - `findings`: ortak `Finding` veri modeli (`finding_id`, `category`, `location`, `evidence`, `severity`, `confidence`, `recommendation`, `tradeoffs`)
-     - `warnings`: sınırlamalar ve atlanan dosyalar
+Servis yoksa AlgoVision metin kalıplarına dayanan yerel analizi kullanır ve ekranda hangi motorun çalıştığını yazar.
 
-Mevcut PolyMetric kaynak kodunuzu veya ZIP içeriğini bu klasör altına yerleştirip `uvicorn` ile çalıştırdığınızda AlgoVision doğrudan bağlanacaktır.
+## Uçlar
+- `GET /health` → `status`, `engine`, `version`, `supported_languages`
+- `POST /api/v1/analyze`
+  - İstek: `source_type`, `source_location` (bilgi amaçlı) ve `files`: `[{ "path", "content" }]`. Klasör, ZIP ve GitHub kaynaklarını AlgoVision güvenlik denetiminden geçirip okur; servis diske veya ağa erişmez, kodu çalıştırmaz.
+  - Yanıt: `status`, `engine_version`, `language_inventory`, `files` (dosya ve fonksiyon ölçümleri), `metrics`, `dependency_graph` (`nodes`, `edges`, `cycles`), `findings` (boş; bulguları AlgoVision'ın kural motoru üretir), `warnings`
+
+## Ölçüm tanımları
+- **McCabe:** 1 + `if`, döngü, `catch`, üçlü ifade, her `case` (default hariç), `&&`, `||`. İç fonksiyonlar ayrı sayılır.
+- **Risk:** McCabe 1–10 düşük, 11–20 orta, 21–50 yüksek, 50 üstü kritik. Halstead hacmi 1000'i aşar ve McCabe en az 6 olursa bir basamak yükselir.
+- **Bağımlılık:** import'lar proje içindeki dosyalara çözülür. C# ve Java'da `using`/`import` tek başına sayılmaz, görünür isim uzayındaki bir türün adının dosyada geçmesi gerekir (isim eşleşmesi; derleyici kadar kesin değildir).
+- **Kalite skoru (AlgoVision):** 100 − 1000 satır başına düşen, önem ve tespit güveniyle ağırlıklı bulgu puanı.

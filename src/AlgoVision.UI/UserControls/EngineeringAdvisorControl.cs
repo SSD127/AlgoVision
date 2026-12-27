@@ -27,7 +27,11 @@ public class EngineeringAdvisorControl : XtraUserControl
         _services = services;
         _currentUser = currentUser;
         InitializeUI();
-        Load += async (_, _) => await LoadLatestConversationAsync();
+        Load += async (_, _) =>
+        {
+            // Opened from a finding or an idea: keep that context instead of the last conversation.
+            if (_activeFinding == null && _activeIdea == null) await LoadLatestConversationAsync();
+        };
     }
 
     private void InitializeUI()
@@ -84,19 +88,21 @@ public class EngineeringAdvisorControl : XtraUserControl
         Controls.Add(topBar);
     }
 
-    public void LoadFindingContext(FindingDto finding)
+    /// <summary>Opens a new conversation about the finding and asks for an explanation right away.</summary>
+    public Task ExplainFindingAsync(FindingDto finding)
     {
+        StartNewConversation();
         _activeFinding = finding;
+        _activeIdea = null;
         _cboContext.SelectedItem = AdvisorContextType.RepositoryFinding;
-        _conversationId = null;
-        _memoPrompt.Text = $"'{finding.Title}' ({finding.FormattedLocation}) bulgusunu açıkla, refactoring seçenekleri ve birim test senaryosu öner.";
+        return SendQuickAsync($"'{finding.Title}' ({finding.FormattedLocation}) bulgusunu açıkla, refactoring seçenekleri ve birim test senaryosu öner.");
     }
 
     public void LoadIdeaContext(IdeaAnalysisResultDto idea)
     {
+        StartNewConversation();
         _activeIdea = idea;
         _cboContext.SelectedItem = AdvisorContextType.IdeaSession;
-        _conversationId = null;
         _memoPrompt.Text = $"'{idea.Title}' projesi için üretilen mimari seçeneklerin artı/eksilerini karşılaştır.";
     }
 
