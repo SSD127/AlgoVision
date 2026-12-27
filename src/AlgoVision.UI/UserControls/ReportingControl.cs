@@ -36,13 +36,13 @@ public class ReportingControl : XtraUserControl
     {
         Dock = DockStyle.Fill;
 
-        var topBar = new PanelControl { Dock = DockStyle.Top, Height = 54, Padding = new Padding(10) };
-        var btnRefresh = new SimpleButton { Text = "Yenile", Location = new Point(12, 12), Size = new Size(90, 28) };
-        var btnPreview = new SimpleButton { Text = "XtraReport Önizle", Location = new Point(112, 12), Size = new Size(140, 28) };
-        var btnPdf = new SimpleButton { Text = "PDF Kaydet", Location = new Point(262, 12), Size = new Size(105, 28) };
-        var btnCsv = new SimpleButton { Text = "CSV / Excel", Location = new Point(377, 12), Size = new Size(105, 28) };
-        var btnReplay = new SimpleButton { Text = "▶ Kaydı Yeniden Aç", Location = new Point(492, 12), Size = new Size(155, 28) };
-        var btnDelete = new SimpleButton { Text = "Sil", Location = new Point(657, 12), Size = new Size(80, 28) };
+        var topBar = new PanelControl { Dock = DockStyle.Top, Height = 60, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder };
+        var btnRefresh = new SimpleButton { Text = "Yenile", Location = new Point(747, 14), Size = new Size(100, 32) }.WithIcon(Glyph.Restart);
+        var btnPreview = new SimpleButton { Text = "Raporu Önizle", Location = new Point(192, 14), Size = new Size(140, 32) }.WithIcon(Glyph.Report);
+        var btnPdf = new SimpleButton { Text = "PDF Kaydet", Location = new Point(342, 14), Size = new Size(125, 32) }.WithIcon(Glyph.Save);
+        var btnCsv = new SimpleButton { Text = "CSV / Excel", Location = new Point(477, 14), Size = new Size(125, 32) }.WithIcon(Glyph.List);
+        var btnReplay = new SimpleButton { Text = "Kaydı Yeniden Aç", Location = new Point(22, 14), Size = new Size(160, 32) }.AsPrimary(Glyph.Play);
+        var btnDelete = new SimpleButton { Text = "Sil", Location = new Point(647, 14), Size = new Size(90, 32) }.WithIcon(Glyph.Delete);
 
         btnRefresh.Click += async (_, _) => await LoadSimulationsAsync();
         btnPreview.Click += async (_, _) => await PreviewSelectedAsync();
@@ -53,13 +53,14 @@ public class ReportingControl : XtraUserControl
 
         topBar.Controls.AddRange(new Control[] { btnRefresh, btnPreview, btnPdf, btnCsv, btnReplay, btnDelete });
 
-        var split = new SplitContainerControl { Dock = DockStyle.Fill, SplitterPosition = 430 };
+        var split = new SplitContainerControl { Dock = DockStyle.Fill, SplitterPosition = 520 };
         _grid.Dock = DockStyle.Fill;
         _grid.MainView = _view;
         _view.OptionsBehavior.Editable = false;
         _view.FocusedRowChanged += async (_, _) => await PreviewSelectedAsync();
 
         _viewer.Dock = DockStyle.Fill;
+        _viewer.ShowPageMargins = false;
         split.Panel1.Controls.Add(_grid);
         split.Panel2.Controls.Add(_viewer);
 
@@ -77,7 +78,7 @@ public class ReportingControl : XtraUserControl
             x.Sim.Id,
             x.AlgorithmName,
             x.Type,
-            x.Sim.CreatedAt,
+            HistoryRow.ToLocal(x.Sim.CreatedAt),
             x.Perf?.Comparisons ?? 0,
             x.Perf?.Swaps ?? 0,
             x.Perf?.ExecutionTimeMs ?? 0,
@@ -85,13 +86,14 @@ public class ReportingControl : XtraUserControl
 
         _grid.DataSource = _rows;
         _view.ShowColumns(
-            (nameof(SimulationListRow.Id), "No", 35),
-            (nameof(SimulationListRow.Algorithm), "Algoritma", 95),
-            (nameof(SimulationListRow.CreatedAt), "Tarih", 75),
-            (nameof(SimulationListRow.Comparisons), "Karşılaştırma", 80),
-            (nameof(SimulationListRow.Swaps), "Yer Değiştirme", 85),
-            (nameof(SimulationListRow.TimeMs), "Süre (ms)", 65),
-            (nameof(SimulationListRow.Note), "Not", 80));
+            (nameof(SimulationListRow.Id), "No", 40),
+            (nameof(SimulationListRow.Algorithm), "Algoritma", 100),
+            (nameof(SimulationListRow.CreatedAt), "Tarih", 130),
+            (nameof(SimulationListRow.Comparisons), "Karşılaştırma", 100),
+            (nameof(SimulationListRow.Swaps), "Değişim", 70),
+            (nameof(SimulationListRow.TimeMs), "Süre (ms)", 80));
+        _view.Columns[nameof(SimulationListRow.TimeMs)].DisplayFormat.FormatType = DevExpress.Utils.FormatType.Numeric;
+        _view.Columns[nameof(SimulationListRow.TimeMs)].DisplayFormat.FormatString = "0.0000";
     }
 
     private async Task PreviewSelectedAsync()
@@ -108,6 +110,7 @@ public class ReportingControl : XtraUserControl
             new MetricsSnapshot(row.Comparisons, row.Swaps, row.Comparisons + row.Swaps, row.TimeMs));
         report.CreateDocument();
         _viewer.DocumentSource = report;
+        _viewer.ExecCommand(DevExpress.XtraPrinting.PrintingSystemCommand.ZoomToPageWidth);
     }
 
     private async Task ExportSelectedAsync(bool isPdf)

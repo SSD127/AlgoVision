@@ -36,6 +36,13 @@ public class IdeaArchitectureGenerator
         }
 
         // 2. Non-functional Requirements
+        // Only the matching requirements were added, so they are numbered here without gaps.
+        for (int i = 0; i < result.FunctionalRequirements.Count; i++)
+        {
+            var requirement = result.FunctionalRequirements[i];
+            result.FunctionalRequirements[i] = $"FR-{i + 1}{requirement[requirement.IndexOf(':')..]}";
+        }
+
         result.NonFunctionalRequirements.Add("NFR-1 (Genişletilebilirlik): Yeni entegrasyon veya kuralların açık-kapalı (OCP) ilkesiyle eklenebilmesi.");
         result.NonFunctionalRequirements.Add("NFR-2 (Performans): Sorgulama ve sıralama işlemlerinin veri büyüdükçe öngörülebilir karmaşıklıkta kalması.");
         result.NonFunctionalRequirements.Add("NFR-3 (Güvenlik & Güvenilirlik): Girdi doğrulama, hata izolasyonu ve gizli bilgilerin kaynak kod dışında saklanması.");

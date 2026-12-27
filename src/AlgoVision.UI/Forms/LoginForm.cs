@@ -1,5 +1,6 @@
 using AlgoVision.Business.Services;
 using AlgoVision.Core.DTOs;
+using AlgoVision.UI.Components;
 using DevExpress.XtraEditors;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -30,31 +31,21 @@ internal sealed class LoginForm : XtraForm
         MaximizeBox = MinimizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
 
-        var title = new LabelControl
-        {
-            Text = "ALGOVISION",
-            Location = new Point(140, 22),
-            Appearance = { Font = new Font("Segoe UI", 18f, FontStyle.Bold), ForeColor = Color.FromArgb(139, 92, 246) }
-        };
-        var subtitle = new LabelControl
-        {
-            Text = "AI-Powered Software Engineering Platform",
-            Location = new Point(92, 54),
-            Appearance = { Font = new Font("Segoe UI", 9f), ForeColor = Color.Gray }
-        };
+        var title = Centered("AlgoVision", 16, 46, new Font("Segoe UI Semibold", 19f), Theme.Accent);
+        var subtitle = Centered("Yazılım mühendisliği öğrenme, analiz ve tasarım platformu", 62, 22, new Font("Segoe UI", 9f), Theme.TextMuted);
 
-        AddField("Kullanıcı Adı", _username, 92);
-        AddField("E-posta", _email, 136, _emailLabel);
-        AddField("Görünen Ad", _displayName, 180, _displayNameLabel);
-        AddField("Parola", _password, 224, _passwordLabel);
+        AddField("Kullanıcı adı", _username, 104);
+        AddField("E-posta", _email, 146, _emailLabel);
+        AddField("Görünen ad", _displayName, 188, _displayNameLabel);
+        AddField("Parola", _password, 230, _passwordLabel);
         _password.Properties.UseSystemPasswordChar = true;
 
         _submit.Text = "Giriş Yap";
-        _submit.SetBounds(36, 282, 175, 36);
+        _submit.AsPrimary(Glyph.User).SetBounds(36, 282, 177, 38);
         _submit.Click += async (_, _) => await SubmitAsync();
 
         _switchMode.Text = "Hesap Oluştur";
-        _switchMode.SetBounds(225, 282, 175, 36);
+        _switchMode.SetBounds(223, 282, 177, 38);
         _switchMode.Click += (_, _) => SetMode(!_registerMode);
 
         Controls.AddRange(new Control[] { title, subtitle, _submit, _switchMode });
@@ -62,12 +53,21 @@ internal sealed class LoginForm : XtraForm
         SetMode(false);
     }
 
+    private LabelControl Centered(string text, int top, int height, Font font, Color color)
+    {
+        var label = new LabelControl { Text = text, AutoSizeMode = LabelAutoSizeMode.None, Bounds = new Rectangle(0, top, ClientSize.Width, height) };
+        label.Appearance.Font = font;
+        label.Appearance.ForeColor = color;
+        label.Appearance.TextOptions.HAlignment = DevExpress.Utils.HorzAlignment.Center;
+        return label;
+    }
+
     private void AddField(string captionText, TextEdit edit, int top, LabelControl? existing = null)
     {
         var label = existing ?? new LabelControl();
         label.Text = captionText;
-        label.SetBounds(36, top + 4, 110, 20);
-        edit.SetBounds(155, top, 245, 26);
+        label.SetBounds(36, top + 6, 110, 20);
+        edit.SetBounds(155, top, 245, 28);
         Controls.Add(label);
         Controls.Add(edit);
     }
@@ -79,18 +79,10 @@ internal sealed class LoginForm : XtraForm
         _displayNameLabel.Visible = _displayName.Visible = register;
         _submit.Text = register ? "Kaydı Tamamla" : "Giriş Yap";
         _switchMode.Text = register ? "Girişe Dön" : "Hesap Oluştur";
-        ClientSize = new Size(440, register ? 385 : 325);
-        _submit.Top = _switchMode.Top = register ? 325 : 265;
-        if (!register)
-        {
-            _password.Top = 140;
-            _passwordLabel.Top = 144;
-        }
-        else
-        {
-            _password.Top = 224;
-            _passwordLabel.Top = 228;
-        }
+        _password.Top = register ? 230 : 146;
+        _passwordLabel.Top = _password.Top + 6;
+        _submit.Top = _switchMode.Top = _password.Top + 54;
+        ClientSize = new Size(440, _submit.Bottom + 28);
     }
 
     private async Task SubmitAsync()

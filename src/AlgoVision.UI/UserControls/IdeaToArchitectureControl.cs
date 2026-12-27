@@ -2,6 +2,7 @@ using AlgoVision.Application.Commands;
 using AlgoVision.Application.UseCases;
 using AlgoVision.Core.DTOs;
 using AlgoVision.Reporting.Services;
+using AlgoVision.UI.Components;
 using AlgoVision.UI.Forms;
 using DevExpress.XtraEditors;
 using DevExpress.XtraGrid;
@@ -20,11 +21,12 @@ public class IdeaToArchitectureControl : XtraUserControl
     private readonly TextEdit _txtTitle = new();
     private readonly MemoEdit _memoIdea = new();
     private readonly MemoEdit _memoClarifications = new();
-    private readonly MemoEdit _memoRequirements = new();
+    private readonly ChatView _requirements = new() { Dock = DockStyle.Fill };
     private readonly GridControl _gridOptions = new();
     private readonly GridView _viewOptions = new();
-    private readonly MemoEdit _memoOptionDetail = new();
+    private readonly ChatView _optionDetail = new() { Dock = DockStyle.Fill };
     private readonly MemoEdit _memoUml = new();
+    private readonly SimpleButton _btnAnalyze = new() { Text = "Fikri Analiz Et", Location = new Point(740, 14), Size = new Size(170, 36) };
     private IdeaAnalysisResultDto? _currentResult;
 
     public IdeaToArchitectureControl(IServiceProvider services, UserDto currentUser, Action<IdeaAnalysisResultDto>? onSendToAdvisor = null)
@@ -39,55 +41,54 @@ public class IdeaToArchitectureControl : XtraUserControl
     {
         Dock = DockStyle.Fill;
 
-        var topInput = new PanelControl { Dock = DockStyle.Top, Height = 190, Padding = new Padding(10) };
-        topInput.Controls.Add(new LabelControl { Text = "Proje Başlığı:", Location = new Point(12, 14) });
-        _txtTitle.SetBounds(115, 10, 420, 26);
+        var topInput = new PanelControl { Dock = DockStyle.Top, Height = 196, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder };
+        topInput.Controls.Add(new LabelControl { Text = "Proje başlığı", Location = new Point(22, 20) });
+        _txtTitle.SetBounds(130, 14, 590, 28);
         _txtTitle.Text = "Çoklu Kargo Takip ve Rota Platformu";
 
-        topInput.Controls.Add(new LabelControl { Text = "Proje Fikri:", Location = new Point(12, 46) });
-        _memoIdea.SetBounds(115, 42, 540, 66);
+        topInput.Controls.Add(new LabelControl { Text = "Proje fikri", Location = new Point(22, 58) });
+        _memoIdea.SetBounds(130, 52, 590, 66);
         _memoIdea.Text = "Birden fazla kargo firmasıyla çalışabilen, gönderi takibi yapan ve yeni firmaların kolayca eklenebildiği bir platform geliştirmek istiyorum.";
 
-        topInput.Controls.Add(new LabelControl { Text = "Ek Bağlam / Kısıt:", Location = new Point(12, 118) });
-        _memoClarifications.SetBounds(115, 114, 540, 56);
+        topInput.Controls.Add(new LabelControl { Text = "Ek bağlam", Location = new Point(22, 134) });
+        _memoClarifications.SetBounds(130, 128, 590, 54);
         _memoClarifications.Properties.NullValuePrompt = "İsteğe bağlı: günlük işlem hacmi, hedef platform (masaüstü/web), gerçek zaman gereksinimleri...";
 
-        var btnAnalyze = new SimpleButton { Text = "Fikri Analiz Et ve Tasarla", Location = new Point(675, 42), Size = new Size(185, 36) };
-        btnAnalyze.Click += async (_, _) => await AnalyzeIdeaAsync();
+        _btnAnalyze.AsPrimary(Glyph.Idea);
+        _btnAnalyze.Click += async (_, _) => await AnalyzeIdeaAsync();
 
-        var btnAskAdvisor = new SimpleButton { Text = "Danışmana Sor", Location = new Point(675, 86), Size = new Size(185, 32) };
+        var btnAskAdvisor = new SimpleButton { Text = "Danışmana Sor", Location = new Point(740, 58), Size = new Size(170, 32) }.WithIcon(Glyph.Chat);
         btnAskAdvisor.Click += (_, _) =>
         {
             if (_currentResult != null) _onSendToAdvisor?.Invoke(_currentResult);
         };
 
-        var btnExportHtml = new SimpleButton { Text = "HTML Taslak Aktar", Location = new Point(675, 126), Size = new Size(185, 32) };
+        var btnExportHtml = new SimpleButton { Text = "HTML Aktar", Location = new Point(740, 98), Size = new Size(170, 32) }.WithIcon(Glyph.Save);
         btnExportHtml.Click += (_, _) => ExportHtml();
 
-        var btnHistory = new SimpleButton { Text = "Geçmiş", Location = new Point(870, 42), Size = new Size(110, 36) };
+        var btnHistory = new SimpleButton { Text = "Geçmiş", Location = new Point(740, 138), Size = new Size(170, 32) }.WithIcon(Glyph.History);
         btnHistory.Click += async (_, _) => await OpenHistoryAsync();
 
-        topInput.Controls.AddRange(new Control[] { _txtTitle, _memoIdea, _memoClarifications, btnAnalyze, btnAskAdvisor, btnExportHtml, btnHistory });
+        topInput.Controls.AddRange(new Control[] { _txtTitle, _memoIdea, _memoClarifications, _btnAnalyze, btnAskAdvisor, btnExportHtml, btnHistory });
 
         var tabs = new XtraTabControl { Dock = DockStyle.Fill };
 
         var tabReq = new XtraTabPage { Text = "Gereksinimler ve Belirsizlikler" };
-        _memoRequirements.Dock = DockStyle.Fill;
-        _memoRequirements.Properties.ReadOnly = true;
-        _memoRequirements.Font = new Font("Segoe UI", 9.5f);
-        tabReq.Controls.Add(_memoRequirements);
+        _requirements.Reset("Fikrinizi yazıp \"Fikri Analiz Et\" düğmesine basın.");
+        tabReq.Controls.Add(_requirements);
 
         var tabOptions = new XtraTabPage { Text = "Teknik Tasarım Seçenekleri" };
         var splitOpt = new SplitContainerControl { Dock = DockStyle.Fill, Horizontal = false, SplitterPosition = 170 };
         _gridOptions.Dock = DockStyle.Fill;
         _gridOptions.MainView = _viewOptions;
         _viewOptions.OptionsBehavior.Editable = false;
+        _viewOptions.CustomColumnDisplayText += (_, e) =>
+        {
+            if (e.Column.FieldName == nameof(DesignOptionDto.Confidence)) e.DisplayText = RepositoryIntelligenceControl.RiskText(e.Value?.ToString());
+        };
         _viewOptions.FocusedRowChanged += (_, _) => RenderSelectedOption();
-        _memoOptionDetail.Dock = DockStyle.Fill;
-        _memoOptionDetail.Properties.ReadOnly = true;
-        _memoOptionDetail.Font = new Font("Segoe UI", 9.5f);
         splitOpt.Panel1.Controls.Add(_gridOptions);
-        splitOpt.Panel2.Controls.Add(_memoOptionDetail);
+        splitOpt.Panel2.Controls.Add(_optionDetail);
         tabOptions.Controls.Add(splitOpt);
 
         var tabUml = new XtraTabPage { Text = "UML Diyagramları (Mermaid)" };
@@ -104,6 +105,8 @@ public class IdeaToArchitectureControl : XtraUserControl
 
     private async Task AnalyzeIdeaAsync()
     {
+        _btnAnalyze.Enabled = false;
+        _btnAnalyze.Text = "Çözümleniyor...";
         try
         {
             using var scope = _services.CreateScope();
@@ -120,23 +123,34 @@ public class IdeaToArchitectureControl : XtraUserControl
         {
             XtraMessageBox.Show(ex.Message, "Idea-to-Architecture", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
+        finally
+        {
+            _btnAnalyze.Text = "Fikri Analiz Et";
+            _btnAnalyze.Enabled = true;
+        }
     }
 
     private void ShowResult(IdeaAnalysisResultDto result)
     {
         _currentResult = result;
-        _memoRequirements.Text =
-            "=== Fonksiyonel Gereksinimler ===\r\n" + string.Join("\r\n", result.FunctionalRequirements) +
-            "\r\n\r\n=== Fonksiyonel Olmayan Gereksinimler ===\r\n" + string.Join("\r\n", result.NonFunctionalRequirements) +
-            "\r\n\r\n=== Belirsizlikler & Açıklayıcı Sorular ===\r\n" + string.Join("\r\n", result.AmbiguitiesAndQuestions);
+        _requirements.ShowMarkdown(
+            Section("Fonksiyonel gereksinimler", result.FunctionalRequirements) +
+            Section("Fonksiyonel olmayan gereksinimler", result.NonFunctionalRequirements) +
+            Section("Belirsizlikler ve açıklayıcı sorular", result.AmbiguitiesAndQuestions));
 
         _gridOptions.DataSource = result.Options;
-        _viewOptions.PopulateColumns();
-        foreach (var colName in new[] { "UmlClassMermaid", "UmlSequenceMermaid", "UmlComponentMermaid", "RecommendedAlgorithms", "RecommendedDataStructures", "RecommendedPatterns", "ApiDrafts", "Pros", "Cons", "Assumptions", "Risks", "RoadmapSteps" })
-        {
-            if (_viewOptions.Columns[colName] != null) _viewOptions.Columns[colName].Visible = false;
-        }
+        _viewOptions.ShowColumns(
+            (nameof(DesignOptionDto.OptionName), "Seçenek", 300),
+            (nameof(DesignOptionDto.ArchitectureStyle), "Mimari", 130),
+            (nameof(DesignOptionDto.Summary), "Özet", 560),
+            (nameof(DesignOptionDto.Confidence), "Güven", 70));
         RenderSelectedOption();
+    }
+
+    private static string Section(string title, IEnumerable<string> items)
+    {
+        var lines = items.Where(i => !string.IsNullOrWhiteSpace(i)).Select(i => "- " + ChatView.Escape(i.ReplaceLineEndings(" "))).ToList();
+        return lines.Count == 0 ? string.Empty : $"#### {title}\n\n{string.Join("\n", lines)}\n\n";
     }
 
     private async Task OpenHistoryAsync()
@@ -174,18 +188,19 @@ public class IdeaToArchitectureControl : XtraUserControl
     {
         if (_viewOptions.GetFocusedRow() is not DesignOptionDto opt) return;
 
-        _memoOptionDetail.Text =
-            $"{opt.OptionName} (Güven: {opt.Confidence})\r\n{opt.Summary}\r\n\r\n" +
-            $"Algoritmalar:\r\n- {string.Join("\r\n- ", opt.RecommendedAlgorithms)}\r\n\r\n" +
-            $"Veri Yapıları:\r\n- {string.Join("\r\n- ", opt.RecommendedDataStructures)}\r\n\r\n" +
-            $"Tasarım Desenleri & Gerekçe:\r\n- {string.Join("\r\n- ", opt.RecommendedPatterns)}\r\nNot: {opt.PatternJustification}\r\n\r\n" +
-            $"API Taslağı:\r\n- {string.Join("\r\n- ", opt.ApiDrafts)}\r\n\r\n" +
-            $"Veri Modeli: {opt.DataModelSummary}\r\n\r\n" +
-            $"Artılar: {string.Join(" | ", opt.Pros)}\r\n" +
-            $"Eksiler: {string.Join(" | ", opt.Cons)}\r\n" +
-            $"Varsayımlar: {string.Join(" | ", opt.Assumptions)}\r\n" +
-            $"Riskler: {string.Join(" | ", opt.Risks)}\r\n" +
-            $"Yol Haritası: {string.Join(" -> ", opt.RoadmapSteps)}";
+        _optionDetail.ShowMarkdown(
+            $"### {ChatView.Escape(opt.OptionName)}\n\n{ChatView.Escape(opt.Summary)}\n\n" +
+            Section("Algoritmalar", opt.RecommendedAlgorithms) +
+            Section("Veri yapıları", opt.RecommendedDataStructures) +
+            Section("Tasarım desenleri", opt.RecommendedPatterns) +
+            Section("Desen gerekçesi", new[] { opt.PatternJustification }) +
+            Section("API taslağı", opt.ApiDrafts) +
+            Section("Veri modeli", new[] { opt.DataModelSummary }) +
+            Section("Artılar", opt.Pros) +
+            Section("Eksiler", opt.Cons) +
+            Section("Varsayımlar", opt.Assumptions) +
+            Section("Riskler", opt.Risks) +
+            Section("Yol haritası", opt.RoadmapSteps));
 
         _memoUml.Text =
             $"--- Class Diagram (Mermaid) ---\r\n{opt.UmlClassMermaid}\r\n\r\n" +

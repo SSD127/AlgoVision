@@ -8,8 +8,8 @@ namespace AlgoVision.UI.Components;
 /// <summary>Read-only conversation view that renders the advisor's Markdown (headings, bold, lists, code, tables).</summary>
 public class ChatView : RichEditControl
 {
-    private static readonly Color Background = Color.FromArgb(38, 38, 38);
-    private static readonly Color SpeakerColor = Color.FromArgb(167, 139, 250);
+    private static readonly Color Background = Theme.Surface;
+    private static readonly Color SpeakerColor = Theme.Lilac;
     // Raw HTML in an answer is shown as text, never interpreted.
     private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder().UsePipeTables().DisableHtml().Build();
     private static readonly Regex InlineLatex = new(@"(?<code>```[\s\S]*?(?:```|$)|`[^`\n]*`)|\$(?=\S)(?<math>[^$\n]{1,60})(?<=\S)\$(?!\d)", RegexOptions.Compiled);
@@ -29,7 +29,7 @@ public class ChatView : RichEditControl
         CreateNewDocument();
         Document.DefaultCharacterProperties.FontName = "Segoe UI";
         Document.DefaultCharacterProperties.FontSize = 10f;
-        Document.DefaultCharacterProperties.ForeColor = Color.Gainsboro;
+        Document.DefaultCharacterProperties.ForeColor = Theme.Text;
         if (notice != null) Document.AppendText(notice + "\n");
     }
 
@@ -42,11 +42,27 @@ public class ChatView : RichEditControl
         Document.EndUpdateCharacters(style);
 
         // The rich edit control draws <hr> as a stray double line, and headings already separate the sections.
-        Document.AppendHtmlText(Markdown.ToHtml(RemoveLatex(markdown), Pipeline).Replace("<hr />", string.Empty));
+        AppendHtml(Markdown.ToHtml(RemoveLatex(markdown), Pipeline).Replace("<hr />", string.Empty));
 
         Document.CaretPosition = heading.Start;
         ScrollToCaret(0.03f);
     }
+
+    /// <summary>Replaces the content with one Markdown text written by the application itself.</summary>
+    public void ShowMarkdown(string markdown)
+    {
+        Reset();
+        AppendHtml(Markdown.ToHtml(markdown, Pipeline));
+        Document.CaretPosition = Document.Range.Start;
+        ScrollToCaret();
+    }
+
+    /// <summary>The control drops the bullet of a list item that ends the text, so a list never comes last.</summary>
+    private void AppendHtml(string html) =>
+        Document.AppendHtmlText(html.TrimEnd().EndsWith("</ul>") || html.TrimEnd().EndsWith("</ol>") ? html + "<p>&nbsp;</p>" : html);
+
+    /// <summary>Makes text from analysed code safe to put inside Markdown.</summary>
+    internal static string Escape(string? text) => Regex.Replace(text ?? string.Empty, @"([\\`*_{}\[\]<>()#+\-!|~])", @"\$1");
 
     /// <summary>Models sometimes write complexities as $O(N^2)$ or $\Theta(n \log n)$; shows them as plain text. Code is left alone.</summary>
     internal static string RemoveLatex(string text) => InlineLatex.Replace(text, match =>

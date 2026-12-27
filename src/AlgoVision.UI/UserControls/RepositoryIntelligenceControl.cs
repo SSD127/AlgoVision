@@ -31,29 +31,29 @@ public class RepositoryIntelligenceControl : XtraUserControl
     private readonly GridView _viewInventory = new();
     private readonly GridControl _gridFindings = new();
     private readonly GridView _viewFindings = new();
-    private readonly MemoEdit _memoFindingDetail = new();
+    private readonly ChatView _findingDetail = new() { Dock = DockStyle.Fill };
     private readonly GridControl _gridFunctions = new();
     private readonly GridView _viewFunctions = new();
     private readonly DiagramControl _diagram = new();
     private readonly LabelControl _lblGraph = new();
     private readonly XtraTabControl _tabs = new() { Dock = DockStyle.Fill };
     private readonly XtraTabPage _tabFunctions = new() { Text = "Riskli Fonksiyonlar" };
-    private readonly SimpleButton _btnAnalyze = new() { Text = "Analiz Başlat", Location = new Point(710, 10), Size = new Size(135, 32) };
+    private readonly SimpleButton _btnAnalyze = new() { Text = "Analiz Başlat", Location = new Point(740, 12), Size = new Size(150, 32) };
     private readonly List<(DiagramConnector Connector, string Source, string Target, Color Color)> _connectors = new();
 
-    private static readonly Color EdgeColor = Color.FromArgb(109, 40, 217);
-    private static readonly Color CycleColor = Color.FromArgb(220, 38, 38);
-    private static readonly Color FadedColor = Color.FromArgb(214, 219, 228);
+    private static readonly Color EdgeColor = Color.FromArgb(122, 136, 176);
+    private static readonly Color CycleColor = Theme.Rose;
+    private static readonly Color FadedColor = Color.FromArgb(55, 62, 84);
     private static readonly Dictionary<string, Color> LayerColors = new()
     {
-        ["Presentation"] = Color.FromArgb(30, 64, 175),
-        ["Application"] = Color.FromArgb(91, 33, 182),
-        ["Business"] = Color.FromArgb(21, 94, 117),
-        ["Engine"] = Color.FromArgb(19, 78, 74),
-        ["Algorithms"] = Color.FromArgb(63, 98, 18),
-        ["AI"] = Color.FromArgb(134, 25, 143),
-        ["DataAccess"] = Color.FromArgb(146, 64, 14),
-        ["Core"] = Color.FromArgb(51, 65, 85)
+        ["Presentation"] = Theme.Accent,
+        ["Application"] = Theme.Lilac,
+        ["Business"] = Theme.Sky,
+        ["Engine"] = Theme.Mint,
+        ["Algorithms"] = Color.FromArgb(188, 210, 146),
+        ["AI"] = Color.FromArgb(222, 164, 208),
+        ["DataAccess"] = Theme.Peach,
+        ["Core"] = Color.FromArgb(176, 186, 208)
     };
 
     private AnalysisResponse? _lastAnalysis;
@@ -71,50 +71,53 @@ public class RepositoryIntelligenceControl : XtraUserControl
     {
         Dock = DockStyle.Fill;
 
-        var top = new PanelControl { Dock = DockStyle.Top, Height = 112, Padding = new Padding(10) };
+        var top = new PanelControl { Dock = DockStyle.Top, Height = 128, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder };
 
         _cboSourceType.Properties.TextEditStyle = DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor;
         _cboSourceType.Properties.Items.AddRange(new object[] { "Yerel Klasör", "ZIP Arşivi", "Public GitHub URL" });
         _cboSourceType.SelectedIndex = 0;
-        _cboSourceType.SetBounds(115, 10, 160, 26);
+        _cboSourceType.SetBounds(120, 14, 165, 28);
 
-        _txtProjectName.SetBounds(375, 10, 230, 26);
+        _txtProjectName.SetBounds(380, 14, 230, 28);
         _txtProjectName.Text = "AlgoVision Öz-Analiz";
 
-        _txtSource.SetBounds(115, 44, 490, 26);
+        _txtSource.SetBounds(120, 52, 490, 28);
         _txtSource.Text = SampleProject.Find(AppContext.BaseDirectory).FirstOrDefault()?.Path ?? string.Empty;
 
-        var btnBrowse = new SimpleButton { Text = "Gözat...", Location = new Point(615, 43), Size = new Size(85, 28) };
+        var btnBrowse = new SimpleButton { Text = "Gözat...", Location = new Point(620, 50), Size = new Size(110, 32) }.WithIcon(Glyph.Folder);
         btnBrowse.Click += (_, _) => BrowseSource();
 
-        var btnSamples = new SimpleButton { Text = "Örnekler ▾", Location = new Point(615, 9), Size = new Size(85, 28) };
+        var btnSamples = new SimpleButton { Text = "Örnekler", Location = new Point(620, 12), Size = new Size(110, 32) }.WithIcon(Glyph.List);
         btnSamples.Click += (_, _) => ShowSamplesMenu(btnSamples);
 
+        _btnAnalyze.AsPrimary(Glyph.Search);
         _btnAnalyze.Click += async (_, _) => await RunAnalysisAsync();
 
-        var btnAskFinding = new SimpleButton { Text = "✨ AI ile Açıkla", Location = new Point(710, 48), Size = new Size(165, 28) };
+        var btnAskFinding = new SimpleButton { Text = "AI ile Açıkla", Location = new Point(740, 50), Size = new Size(150, 32) }.WithIcon(Glyph.Chat);
         btnAskFinding.Click += (_, _) =>
         {
             if (SelectedForAdvisor() is { } finding) _onAskAdvisorForFinding?.Invoke(finding);
         };
 
-        var btnPdf = new SimpleButton { Text = "PDF", Location = new Point(885, 10), Size = new Size(60, 28) };
-        var btnCsv = new SimpleButton { Text = "CSV", Location = new Point(885, 48), Size = new Size(60, 28) };
-        var btnHtml = new SimpleButton { Text = "HTML", Location = new Point(952, 10), Size = new Size(65, 28) };
-        var btnHistory = new SimpleButton { Text = "Geçmiş", Location = new Point(952, 48), Size = new Size(65, 28) };
+        var btnPdf = new SimpleButton { Text = "PDF", Location = new Point(904, 12), Size = new Size(68, 32) };
+        var btnCsv = new SimpleButton { Text = "CSV", Location = new Point(904, 50), Size = new Size(68, 32) };
+        var btnHtml = new SimpleButton { Text = "HTML", Location = new Point(980, 12), Size = new Size(76, 32) };
+        var btnHistory = new SimpleButton { Text = "Geçmiş", Location = new Point(980, 50), Size = new Size(76, 32) };
         btnHistory.Click += async (_, _) => await OpenHistoryAsync();
         btnPdf.Click += (_, _) => ExportReport("pdf");
         btnCsv.Click += (_, _) => ExportReport("csv");
         btnHtml.Click += (_, _) => ExportReport("html");
 
-        _lblSummary.SetBounds(12, 82, 980, 22);
+        _lblSummary.Location = new Point(22, 96);
+        _lblSummary.AllowHtmlString = true;
+        _lblSummary.Appearance.ForeColor = Theme.TextMuted;
         _lblSummary.Text = "Güvenlik: Analiz sırasında depo kodu asla çalıştırılmaz; ZIP yolları ve dosya boyutları doğrulanır.";
 
         top.Controls.AddRange(new Control[]
         {
-            new LabelControl { Text = "Kaynak Türü:", Location = new Point(12, 14) }, _cboSourceType,
-            new LabelControl { Text = "Proje Adı:", Location = new Point(295, 14) }, _txtProjectName,
-            new LabelControl { Text = "Konum / URL:", Location = new Point(12, 48) }, _txtSource,
+            new LabelControl { Text = "Kaynak türü", Location = new Point(22, 20) }, _cboSourceType,
+            new LabelControl { Text = "Proje adı", Location = new Point(305, 20) }, _txtProjectName,
+            new LabelControl { Text = "Konum / URL", Location = new Point(22, 58) }, _txtSource,
             btnBrowse, btnSamples, _btnAnalyze, btnAskFinding, btnPdf, btnCsv, btnHtml, btnHistory, _lblSummary
         });
 
@@ -124,25 +127,26 @@ public class RepositoryIntelligenceControl : XtraUserControl
         _gridFindings.MainView = _viewFindings;
         _viewFindings.OptionsBehavior.Editable = false;
         _viewFindings.OptionsView.ShowGroupPanel = false;
-        _viewFindings.RowCellStyle += (_, e) =>
+        _viewFindings.CustomDrawCell += (_, e) =>
         {
-            if (_viewFindings.GetRow(e.RowHandle) is FindingDto f) PaintRisk(e, nameof(FindingDto.Severity), f.Severity.ToString());
+            if (e.Column.FieldName == nameof(FindingDto.Severity)) DrawRiskBadge(e, e.CellValue?.ToString());
+        };
+        _viewFindings.CustomColumnDisplayText += (_, e) =>
+        {
+            if (e.Column.FieldName is nameof(FindingDto.Severity) or nameof(FindingDto.Confidence)) e.DisplayText = RiskText(e.Value?.ToString());
         };
         _viewFindings.FocusedRowChanged += (_, _) => ShowFindingDetail();
-        _memoFindingDetail.Dock = DockStyle.Fill;
-        _memoFindingDetail.Properties.ReadOnly = true;
-        _memoFindingDetail.Font = new Font("Segoe UI", 9.5f);
         splitFindings.Panel1.Controls.Add(_gridFindings);
-        splitFindings.Panel2.Controls.Add(_memoFindingDetail);
+        splitFindings.Panel2.Controls.Add(_findingDetail);
         tabFindings.Controls.Add(splitFindings);
 
         _gridFunctions.Dock = DockStyle.Fill;
         _gridFunctions.MainView = _viewFunctions;
         _viewFunctions.OptionsBehavior.Editable = false;
         _viewFunctions.OptionsView.ShowGroupPanel = false;
-        _viewFunctions.RowCellStyle += (_, e) =>
+        _viewFunctions.CustomDrawCell += (_, e) =>
         {
-            if (_viewFunctions.GetRow(e.RowHandle) is FunctionHotspotModel f) PaintRisk(e, nameof(FunctionHotspotModel.RiskLevel), f.RiskLevel);
+            if (e.Column.FieldName == nameof(FunctionHotspotModel.RiskLevel)) DrawRiskBadge(e, e.CellValue?.ToString());
         };
         _viewFunctions.CustomColumnDisplayText += (_, e) =>
         {
@@ -162,6 +166,13 @@ public class RepositoryIntelligenceControl : XtraUserControl
         _diagram.OptionsProtection.IsReadOnly = true;
         _diagram.OptionsView.ShowRulers = false;
         _diagram.OptionsView.ShowGrid = false;
+        _diagram.OptionsView.ShowPageBreaks = false;
+        _diagram.OptionsView.CanvasSizeMode = CanvasSizeMode.Fill;
+        _diagram.CustomDrawBackground += (_, e) =>
+        {
+            using var brush = new SolidBrush(Theme.Background);
+            e.Graphics.FillRectangle(brush, e.TotalBounds);
+        };
         _diagram.SelectionChanged += (_, _) => HighlightSelectedModule();
         _lblGraph.Dock = DockStyle.Bottom;
         _lblGraph.Padding = new Padding(8, 5, 8, 5);
@@ -230,31 +241,38 @@ public class RepositoryIntelligenceControl : XtraUserControl
         _lastAnalysis = analysis;
         _lastFindings = findings.OrderByDescending(f => f.Severity).ToList();
 
-        _lblSummary.Text =
-            $"Motor: {analysis.EngineVersion} | Kalite Skoru: {analysis.Metrics.QualityScore}/100 | " +
-            $"Dosya: {analysis.Metrics.TotalFiles} | Satır: {analysis.Metrics.TotalLines} | " +
-            $"Ort. McCabe: {analysis.Metrics.AverageCyclomaticComplexity} | Bulgu: {findings.Count} | " +
-            $"Döngü: {analysis.DependencyGraph.Cycles.Count}";
+        static string Metric(string name, object value, Color? color = null) =>
+            $"{name}  <b><color={Theme.Html(color ?? Theme.Text)}>{value}</color></b>";
+        double score = analysis.Metrics.QualityScore;
+        int cycles = analysis.DependencyGraph.Cycles.Count;
+        _lblSummary.Text = string.Join("      ",
+            Metric("Kalite", $"{score}/100", score >= 80 ? Theme.Mint : score >= 50 ? Theme.Sand : Theme.Rose),
+            Metric("Bulgu", findings.Count),
+            Metric("Döngü", cycles, cycles > 0 ? Theme.Rose : Theme.Mint),
+            Metric("Ort. McCabe", analysis.Metrics.AverageCyclomaticComplexity),
+            Metric("Dosya", analysis.Metrics.TotalFiles),
+            Metric("Satır", analysis.Metrics.TotalLines),
+            Metric("Motor", analysis.EngineVersion));
         _lblSummary.ToolTip = string.Join("\n", analysis.Warnings.Prepend(
             "Kalite skoru = 100 − (1000 satır başına, önem ve tespit güveniyle ağırlıklı bulgu puanı)."));
 
         _gridFindings.DataSource = _lastFindings;
         _viewFindings.ShowColumns(
             (nameof(FindingDto.FindingId), "No", 60),
-            (nameof(FindingDto.Severity), "Önem", 70),
+            (nameof(FindingDto.Severity), "Önem", 85),
             (nameof(FindingDto.Title), "Bulgu", 300),
-            (nameof(FindingDto.FormattedLocation), "Konum", 380),
-            (nameof(FindingDto.Category), "Kategori", 90),
+            (nameof(FindingDto.FormattedLocation), "Konum", 355),
+            (nameof(FindingDto.Category), "Kategori", 115),
             (nameof(FindingDto.Confidence), "Güven", 60));
 
         _gridFunctions.DataSource = analysis.Metrics.HotspotFunctions;
         _viewFunctions.ShowColumns(
-            (nameof(FunctionHotspotModel.RiskLevel), "Risk", 65),
+            (nameof(FunctionHotspotModel.RiskLevel), "Risk", 85),
             (nameof(FunctionHotspotModel.Function), "Fonksiyon", 270),
             (nameof(FunctionHotspotModel.CyclomaticComplexity), "McCabe", 65),
-            (nameof(FunctionHotspotModel.HalsteadVolume), "Halstead Hacmi", 95),
+            (nameof(FunctionHotspotModel.HalsteadVolume), "Halstead", 85),
             (nameof(FunctionHotspotModel.NestingDepth), "İç İçe", 55),
-            (nameof(FunctionHotspotModel.ParameterCount), "Parametre", 70),
+            (nameof(FunctionHotspotModel.ParameterCount), "Parametre", 80),
             (nameof(FunctionHotspotModel.LineCount), "Satır", 55),
             (nameof(FunctionHotspotModel.FilePath), "Dosya", 300),
             (nameof(FunctionHotspotModel.StartLine), "Başlangıç", 65));
@@ -317,14 +335,15 @@ public class RepositoryIntelligenceControl : XtraUserControl
     private void ShowFindingDetail()
     {
         if (_viewFindings.GetFocusedRow() is not FindingDto f) return;
-        _memoFindingDetail.Text =
-            $"[{f.FindingId}] {f.Title} (Kural: {f.RuleId})\r\n" +
-            $"Kategori: {f.Category}  |  Önem (Severity): {f.Severity}  |  Tespit Güveni (Confidence): {f.Confidence} ({f.ConfidenceScore:P0})\r\n" +
-            $"Konum: {f.FormattedLocation}\r\n" +
-            $"Kanıt: {f.Evidence}\r\n\r\n" +
-            $"Açıklama: {f.Description}\r\n" +
-            $"Öneri: {f.Recommendation}\r\n" +
-            $"Trade-off: {f.Tradeoffs}";
+        string Line(string name, string? value) => $"**{name}:** {ChatView.Escape(value)}\n\n";
+        _findingDetail.ShowMarkdown(
+            $"### {ChatView.Escape(f.Title)}\n\n" +
+            Line("Konum", f.FormattedLocation) +
+            Line("Kanıt", f.Evidence) +
+            Line("Açıklama", f.Description) +
+            Line("Öneri", f.Recommendation) +
+            Line("Ödünleşim", f.Tradeoffs) +
+            Line("Kural", $"{f.RuleId}  |  Kategori: {f.Category}  |  Önem: {RiskText(f.Severity.ToString())}  |  Tespit güveni: {RiskText(f.Confidence.ToString())} ({f.ConfidenceScore:P0})"));
     }
 
     /// <summary>Layered layout: a module is drawn above everything it depends on, so arrows point down.</summary>
@@ -344,9 +363,9 @@ public class RepositoryIntelligenceControl : XtraUserControl
                 Content = $"{node.Label}\n← {node.CouplingIn} kullanan  •  → {node.CouplingOut} bağımlı",
                 Tag = node.Id
             };
-            shape.Appearance.BackColor = LayerColors.GetValueOrDefault(node.Layer, Color.FromArgb(71, 85, 105));
-            shape.Appearance.ForeColor = Color.White;
-            shape.Appearance.BorderColor = Color.FromArgb(148, 163, 184);
+            shape.Appearance.BackColor = LayerColors.GetValueOrDefault(node.Layer, Color.FromArgb(176, 186, 208));
+            shape.Appearance.ForeColor = Theme.OnAccent;
+            shape.Appearance.BorderColor = Theme.Background;
             _diagram.Items.Add(shape);
             shapes[node.Id] = shape;
         }
@@ -368,11 +387,9 @@ public class RepositoryIntelligenceControl : XtraUserControl
             _diagram.FitToDrawing();
         }
 
-        var layers = graph.Nodes.Select(n => n.Layer).Distinct().Where(l => l != "Module").ToList();
         _lblGraph.Text = $"{graph.Nodes.Count} modül, {graph.Edges.Count} bağımlılık, {graph.Cycles.Count} döngü" +
                          (graph.Cycles.Count > 0 ? " (kırmızı)" : "") +
-                         $"  |  Oklar, kullanılan modülü gösterir. Bir kutuya tıklayınca yalnızca onun bağları vurgulanır." +
-                         (layers.Count > 0 ? $"  |  Katmanlar: {string.Join(", ", layers)}" : "");
+                         "  |  Oklar kullanılan modülü gösterir; kutuya tıklayınca onun bağları vurgulanır.";
     }
 
     /// <summary>
@@ -435,25 +452,37 @@ public class RepositoryIntelligenceControl : XtraUserControl
         };
     }
 
-    private static string RiskText(string level) => level switch
+    internal static string RiskText(string? level) => level?.ToLowerInvariant() switch
     {
         "critical" => "Kritik",
         "high" => "Yüksek",
-        "moderate" => "Orta",
+        "medium" or "moderate" => "Orta",
+        "info" => "Bilgi",
         _ => "Düşük"
     };
 
-    private static void PaintRisk(RowCellStyleEventArgs e, string field, string level)
+    /// <summary>A small tinted label instead of a filled cell, so the colour does not outshout the finding itself.</summary>
+    private static void DrawRiskBadge(DevExpress.XtraGrid.Views.Base.RowCellCustomDrawEventArgs e, string? level)
     {
-        if (e.Column.FieldName != field) return;
-        e.Appearance.BackColor = level.ToLowerInvariant() switch
+        var color = level?.ToLowerInvariant() switch
         {
-            "critical" => Color.FromArgb(153, 27, 27),
-            "high" => Color.FromArgb(194, 65, 12),
-            "medium" or "moderate" => Color.FromArgb(161, 98, 7),
-            _ => Color.FromArgb(22, 101, 52)
+            "critical" => Theme.Rose,
+            "high" => Theme.Peach,
+            "medium" or "moderate" => Theme.Sand,
+            _ => Theme.Mint
         };
-        e.Appearance.ForeColor = Color.White;
+        e.Appearance.DrawBackground(e.Cache, e.Bounds);
+        var badge = new Rectangle(e.Bounds.X + 6, e.Bounds.Y + (e.Bounds.Height - 21) / 2, Math.Min(68, e.Bounds.Width - 10), 21);
+        var g = e.Cache.Graphics;
+        var smoothing = g.SmoothingMode;
+        g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+        using (var path = ModuleCard.RoundedRectangle(badge, 10f))
+        using (var fill = new SolidBrush(Theme.Blend(Theme.Surface, color, 0.24f)))
+            g.FillPath(fill, path);
+        g.SmoothingMode = smoothing;
+        TextRenderer.DrawText(g, e.DisplayText, e.Appearance.Font, badge, color,
+            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+        e.Handled = true;
     }
 
     private void ShowSamplesMenu(Control anchor)

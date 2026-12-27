@@ -40,22 +40,22 @@ internal sealed class AlgorithmEditForm : XtraForm
         _cboType.Properties.Items.AddRange(Enum.GetValues<AlgorithmType>().Cast<object>().ToArray());
         _cboType.SelectedIndex = 0;
 
-        AddField("Kategori:", _cboCategory, 18);
-        AddField("Algoritma Türü:", _cboType, 54);
-        AddField("Ad:", _txtName, 90);
-        AddField("Best (Ω):", _txtBest, 126);
-        AddField("Average (Θ):", _txtAvg, 162);
-        AddField("Worst (O):", _txtWorst, 198);
-        AddField("Space:", _txtSpace, 234);
+        AddField("Kategori", _cboCategory, 18);
+        AddField("Algoritma türü", _cboType, 54);
+        AddField("Ad", _txtName, 90);
+        AddField("En iyi (Ω)", _txtBest, 126);
+        AddField("Ortalama (Θ)", _txtAvg, 162);
+        AddField("En kötü (O)", _txtWorst, 198);
+        AddField("Bellek", _txtSpace, 234);
 
-        var lblDesc = new LabelControl { Text = "Açıklama:", Location = new Point(22, 274) };
+        var lblDesc = new LabelControl { Text = "Açıklama", Location = new Point(22, 276) };
         _txtDescription.SetBounds(145, 270, 385, 65);
-        var lblCode = new LabelControl { Text = "Pseudocode:", Location = new Point(22, 348) };
+        var lblCode = new LabelControl { Text = "Sözde kod", Location = new Point(22, 348) };
         _txtPseudocode.SetBounds(145, 344, 385, 100);
 
-        var btnSave = new SimpleButton { Text = "Kaydet", Location = new Point(310, 458), Size = new Size(105, 34) };
+        var btnSave = new SimpleButton { Text = "Kaydet", Location = new Point(300, 458), Size = new Size(115, 36) }.AsPrimary(Glyph.Save);
         btnSave.Click += async (_, _) => await SaveAsync();
-        var btnCancel = new SimpleButton { Text = "İptal", Location = new Point(425, 458), Size = new Size(105, 34) };
+        var btnCancel = new SimpleButton { Text = "İptal", Location = new Point(425, 458), Size = new Size(105, 36) };
         btnCancel.Click += (_, _) => Close();
 
         Controls.AddRange(new Control[] { lblDesc, _txtDescription, lblCode, _txtPseudocode, btnSave, btnCancel });
@@ -64,8 +64,8 @@ internal sealed class AlgorithmEditForm : XtraForm
 
     private void AddField(string label, Control ctrl, int top)
     {
-        Controls.Add(new LabelControl { Text = label, Location = new Point(22, top + 4) });
-        ctrl.SetBounds(145, top, 385, 26);
+        Controls.Add(new LabelControl { Text = label, Location = new Point(22, top + 6) });
+        ctrl.SetBounds(145, top, 385, 28);
         Controls.Add(ctrl);
     }
 
@@ -142,15 +142,15 @@ internal sealed class CategoryManagementForm : XtraForm
         _grid.Dock = DockStyle.Fill;
         _view.OptionsBehavior.Editable = false;
 
-        var bottom = new PanelControl { Dock = DockStyle.Bottom, Height = 120 };
-        bottom.Controls.Add(new LabelControl { Text = "Kategori Adı:", Location = new Point(14, 16) });
-        _txtName.SetBounds(110, 12, 180, 26);
-        bottom.Controls.Add(new LabelControl { Text = "Açıklama:", Location = new Point(14, 52) });
-        _txtDesc.SetBounds(110, 48, 300, 26);
+        var bottom = new PanelControl { Dock = DockStyle.Bottom, Height = 96, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder };
+        bottom.Controls.Add(new LabelControl { Text = "Kategori adı", Location = new Point(16, 18) });
+        _txtName.SetBounds(110, 12, 290, 28);
+        bottom.Controls.Add(new LabelControl { Text = "Açıklama", Location = new Point(16, 56) });
+        _txtDesc.SetBounds(110, 50, 290, 28);
 
-        var btnAdd = new SimpleButton { Text = "Ekle", Location = new Point(430, 12), Size = new Size(105, 28) };
+        var btnAdd = new SimpleButton { Text = "Ekle", Location = new Point(414, 10), Size = new Size(130, 32) }.AsPrimary(Glyph.Add);
         btnAdd.Click += async (_, _) => await AddAsync();
-        var btnDelete = new SimpleButton { Text = "Seçileni Sil", Location = new Point(430, 48), Size = new Size(105, 28) };
+        var btnDelete = new SimpleButton { Text = "Seçileni Sil", Location = new Point(414, 48), Size = new Size(130, 32) }.WithIcon(Glyph.Delete);
         btnDelete.Click += async (_, _) => await DeleteAsync();
 
         bottom.Controls.AddRange(new Control[] { _txtName, _txtDesc, btnAdd, btnDelete });

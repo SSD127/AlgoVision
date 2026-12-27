@@ -2,6 +2,7 @@ using System.Text.Json;
 using AlgoVision.Business.Services;
 using AlgoVision.Business.Validators;
 using AlgoVision.Core.Entities;
+using AlgoVision.UI.Components;
 using DevExpress.XtraEditors;
 using DevExpress.XtraGrid;
 using DevExpress.XtraGrid.Views.Grid;
@@ -41,21 +42,19 @@ internal sealed class DatasetManagementForm : XtraForm
         StartPosition = FormStartPosition.CenterParent;
 
         _grid.MainView = _view;
-        _view.OptionsBehavior.Editable = false;
-        _view.OptionsView.ShowGroupPanel = false;
         _view.FocusedRowChanged += (_, _) => ShowSelected();
         _view.RowClick += (_, _) => ShowSelected();
         _view.DoubleClick += (_, _) => UseSelected();
 
-        var bottom = new PanelControl { Dock = DockStyle.Bottom, Height = 178 };
-        bottom.Controls.Add(new LabelControl { Text = "Ad:", Location = new Point(14, 16) });
-        _txtName.SetBounds(90, 12, 300, 26);
-        bottom.Controls.Add(new LabelControl { Text = "Değerler:", Location = new Point(14, 50) });
-        _txtValues.SetBounds(90, 46, 655, 72);
-        _btnAdd.SetBounds(90, 130, 130, 32);
-        _btnUpdate.SetBounds(230, 130, 150, 32);
-        _btnDelete.SetBounds(390, 130, 130, 32);
-        _btnUse.SetBounds(585, 130, 160, 32);
+        var bottom = new PanelControl { Dock = DockStyle.Bottom, Height = 182, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder };
+        bottom.Controls.Add(new LabelControl { Text = "Ad", Location = new Point(16, 18) });
+        _txtName.SetBounds(90, 12, 300, 28);
+        bottom.Controls.Add(new LabelControl { Text = "Değerler", Location = new Point(16, 54) });
+        _txtValues.SetBounds(90, 48, 654, 72);
+        _btnAdd.WithIcon(Glyph.Save).SetBounds(90, 132, 130, 34);
+        _btnUpdate.WithIcon(Glyph.Edit).SetBounds(230, 132, 160, 34);
+        _btnDelete.WithIcon(Glyph.Delete).SetBounds(400, 132, 130, 34);
+        _btnUse.AsPrimary(Glyph.Play).SetBounds(564, 132, 180, 34);
         bottom.Controls.AddRange(new Control[] { _txtName, _txtValues, _btnAdd, _btnUpdate, _btnDelete, _btnUse });
 
         _btnAdd.Click += async (_, _) => await RunAsync(async svc =>
@@ -111,13 +110,11 @@ internal sealed class DatasetManagementForm : XtraForm
 
             var rows = (await svc.GetUserDatasetsAsync(_userId)).Select(ToRow).ToList();
             _grid.DataSource = rows;
-            _view.PopulateColumns();
-            if (_view.Columns["Id"] != null) _view.Columns["Id"].Visible = false;
-            if (_view.Columns["Tarih"] != null)
-            {
-                _view.Columns["Tarih"].DisplayFormat.FormatType = DevExpress.Utils.FormatType.DateTime;
-                _view.Columns["Tarih"].DisplayFormat.FormatString = "dd.MM.yyyy HH:mm";
-            }
+            _view.ShowColumns(
+                (nameof(DatasetRow.Ad), "Ad", 170),
+                (nameof(DatasetRow.Eleman), "Eleman", 65),
+                (nameof(DatasetRow.Değerler), "Değerler", 370),
+                (nameof(DatasetRow.Tarih), "Tarih", 125));
             var index = rows.FindIndex(r => r.Id == focusId);
             if (index >= 0) _view.FocusedRowHandle = _view.GetRowHandle(index);
             _btnUpdate.Enabled = _btnDelete.Enabled = _btnUse.Enabled = rows.Count > 0;

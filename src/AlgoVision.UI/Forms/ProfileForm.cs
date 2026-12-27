@@ -1,5 +1,6 @@
 using AlgoVision.Business.Services;
 using AlgoVision.Core.DTOs;
+using AlgoVision.UI.Components;
 using DevExpress.XtraEditors;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -21,7 +22,7 @@ internal sealed class ProfileForm : XtraForm
         _services = services;
         _user = user;
         Text = $"Profil Ayarları — {user.Username}";
-        ClientSize = new Size(440, 310);
+        ClientSize = new Size(440, 284);
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = MinimizeBox = false;
         StartPosition = FormStartPosition.CenterParent;
@@ -31,22 +32,22 @@ internal sealed class ProfileForm : XtraForm
         _txtCurrentPassword.Properties.UseSystemPasswordChar = true;
         _txtNewPassword.Properties.UseSystemPasswordChar = true;
 
-        AddRow("E-posta:", _txtEmail, 24);
-        AddRow("Görünen Ad:", _txtDisplayName, 66);
-        AddRow("Mevcut Parola:", _txtCurrentPassword, 122);
-        AddRow("Yeni Parola:", _txtNewPassword, 164);
+        AddRow("E-posta", _txtEmail, 24);
+        AddRow("Görünen ad", _txtDisplayName, 66);
+        AddRow("Mevcut parola", _txtCurrentPassword, 122);
+        AddRow("Yeni parola", _txtNewPassword, 164);
 
-        var btnSave = new SimpleButton { Text = "Kaydet", Location = new Point(155, 224), Size = new Size(120, 34) };
+        var btnSave = new SimpleButton { Text = "Kaydet", Location = new Point(155, 224), Size = new Size(125, 36) }.AsPrimary(Glyph.Save);
         btnSave.Click += async (_, _) => await SaveAsync();
-        var btnClose = new SimpleButton { Text = "İptal", Location = new Point(288, 224), Size = new Size(110, 34) };
+        var btnClose = new SimpleButton { Text = "İptal", Location = new Point(290, 224), Size = new Size(110, 36) };
         btnClose.Click += (_, _) => Close();
         Controls.AddRange(new Control[] { btnSave, btnClose });
     }
 
     private void AddRow(string label, TextEdit edit, int top)
     {
-        var lbl = new LabelControl { Text = label, Location = new Point(24, top + 4) };
-        edit.SetBounds(155, top, 245, 26);
+        var lbl = new LabelControl { Text = label, Location = new Point(24, top + 6) };
+        edit.SetBounds(155, top, 245, 28);
         Controls.Add(lbl);
         Controls.Add(edit);
     }

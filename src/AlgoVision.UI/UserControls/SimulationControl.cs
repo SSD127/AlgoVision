@@ -50,64 +50,65 @@ public class SimulationControl : XtraUserControl
     {
         Dock = DockStyle.Fill;
 
-        var topPanel = new PanelControl { Dock = DockStyle.Top, Height = 96, Padding = new Padding(10) };
+        var topPanel = new PanelControl { Dock = DockStyle.Top, Height = 100, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder };
 
         _algoList = Enum.GetValues<AlgorithmType>().ToList();
         _cboAlgorithm.Properties.TextEditStyle = DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor;
         foreach (var t in _algoList) _cboAlgorithm.Properties.Items.Add(t);
         _cboAlgorithm.SelectedIndex = 0;
-        _cboAlgorithm.SetBounds(85, 12, 200, 26);
+        _cboAlgorithm.SetBounds(96, 12, 186, 28);
 
         _cboDist.Properties.TextEditStyle = DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor;
         _cboDist.Properties.Items.AddRange(new object[] { "Rastgele", "Sıralı", "Ters Sıralı", "Neredeyse Sıralı" });
         _cboDist.SelectedIndex = 0;
-        _cboDist.SetBounds(360, 12, 130, 26);
+        _cboDist.SetBounds(360, 12, 126, 28);
 
         _spSize.Properties.MinValue = 4;
         _spSize.Properties.MaxValue = 60;
         _spSize.Value = 12;
-        _spSize.SetBounds(545, 12, 65, 26);
+        _spSize.SetBounds(542, 12, 66, 28);
 
         _spTarget.Properties.MinValue = -10000;
         _spTarget.Properties.MaxValue = 10000;
         _spTarget.Value = 34;
-        _spTarget.SetBounds(675, 12, 70, 26);
+        _spTarget.SetBounds(668, 12, 74, 28);
 
-        var btnGen = new SimpleButton { Text = "Veri Üret", Location = new Point(756, 11), Size = new Size(95, 28) };
+        var btnGen = new SimpleButton { Text = "Veri Üret", Location = new Point(754, 10), Size = new Size(110, 32) }.WithIcon(Glyph.Data);
         btnGen.Click += (_, _) => GenerateDataset();
 
-        _txtData.SetBounds(85, 52, 660, 26);
+        _txtData.SetBounds(96, 54, 646, 28);
         _txtData.Text = string.Join(", ", _currentArray);
 
-        var btnPrepare = new SimpleButton { Text = "Hazırla", Location = new Point(756, 51), Size = new Size(95, 28) };
+        var btnPrepare = new SimpleButton { Text = "Hazırla", Location = new Point(754, 52), Size = new Size(110, 32) }.WithIcon(Glyph.Restart);
         btnPrepare.Click += (_, _) => PrepareCurrentAlgorithm();
 
-        var btnDatasets = new SimpleButton { Text = "Kayıtlı Veri", Location = new Point(860, 51), Size = new Size(105, 28) };
+        var btnDatasets = new SimpleButton { Text = "Kayıtlı Veri", Location = new Point(872, 52), Size = new Size(118, 32) }.WithIcon(Glyph.Folder);
         btnDatasets.Click += async (_, _) => await ManageDatasetsAsync();
 
         topPanel.Controls.AddRange(new Control[]
         {
-            new LabelControl { Text = "Algoritma:", Location = new Point(12, 16) }, _cboAlgorithm,
-            new LabelControl { Text = "Dağılım:", Location = new Point(298, 16) }, _cboDist,
-            new LabelControl { Text = "Boyut:", Location = new Point(500, 16) }, _spSize,
-            new LabelControl { Text = "Hedef:", Location = new Point(622, 16) }, _spTarget,
+            new LabelControl { Text = "Algoritma", Location = new Point(22, 18) }, _cboAlgorithm,
+            new LabelControl { Text = "Dağılım", Location = new Point(298, 18) }, _cboDist,
+            new LabelControl { Text = "Boyut", Location = new Point(498, 18) }, _spSize,
+            new LabelControl { Text = "Hedef", Location = new Point(621, 18) }, _spTarget,
             btnGen,
-            new LabelControl { Text = "Girdi:", Location = new Point(12, 56) }, _txtData,
+            new LabelControl { Text = "Girdi", Location = new Point(22, 60) }, _txtData,
             btnPrepare, btnDatasets
         });
 
-        var bottomPanel = new PanelControl { Dock = DockStyle.Bottom, Height = 112, Padding = new Padding(10) };
-        var btnPlay = new SimpleButton { Text = "▶ Oynat", Location = new Point(12, 10), Size = new Size(88, 32) };
-        var btnPause = new SimpleButton { Text = "⏸ Duraklat", Location = new Point(108, 10), Size = new Size(92, 32) };
-        var btnBack = new SimpleButton { Text = "◀ Geri", Location = new Point(208, 10), Size = new Size(82, 32) };
-        var btnFwd = new SimpleButton { Text = "İleri ▶", Location = new Point(298, 10), Size = new Size(82, 32) };
-        var btnReset = new SimpleButton { Text = "⏮ Sıfırla", Location = new Point(388, 10), Size = new Size(88, 32) };
-        var btnSave = new SimpleButton { Text = "💾 Simülasyonu Kaydet", Location = new Point(745, 10), Size = new Size(165, 32) };
+        var bottomPanel = new PanelControl { Dock = DockStyle.Bottom, Height = 124, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder };
+        var btnPlay = new SimpleButton { Text = "Oynat", Location = new Point(20, 10), Size = new Size(96, 34) }.AsPrimary(Glyph.Play);
+        var btnPause = new SimpleButton { Text = "Duraklat", Location = new Point(124, 10), Size = new Size(104, 34) }.WithIcon(Glyph.Pause);
+        var btnBack = new SimpleButton { Text = "Geri", Location = new Point(236, 10), Size = new Size(84, 34) }.WithIcon(Glyph.Previous);
+        var btnFwd = new SimpleButton { Text = "İleri", Location = new Point(328, 10), Size = new Size(84, 34) }.WithIcon(Glyph.Next);
+        var btnReset = new SimpleButton { Text = "Sıfırla", Location = new Point(420, 10), Size = new Size(94, 34) }.WithIcon(Glyph.Restart);
+        var btnSave = new SimpleButton { Text = "Simülasyonu Kaydet", Location = new Point(790, 10), Size = new Size(180, 34) }.WithIcon(Glyph.Save);
 
         _tbSpeed.Properties.Minimum = 30;
         _tbSpeed.Properties.Maximum = 1000;
-        _tbSpeed.Value = 280;
-        _tbSpeed.SetBounds(525, 10, 200, 32);
+        _tbSpeed.Properties.TickStyle = TickStyle.None;
+        _tbSpeed.Value = 750;
+        _tbSpeed.SetBounds(562, 12, 210, 32);
 
         btnPlay.Click += async (_, _) => await _engine.Playback.PlayAsync();
         btnPause.Click += (_, _) => _engine.Playback.Pause();
@@ -116,20 +117,22 @@ public class SimulationControl : XtraUserControl
         btnReset.Click += (_, _) => _engine.Playback.Reset();
         btnSave.Click += async (_, _) => await SaveSimulationAsync();
 
-        _lblMetrics.SetBounds(12, 52, 880, 20);
-        _lblDescription.SetBounds(12, 78, 880, 22);
-        _lblDescription.Appearance.ForeColor = Color.FromArgb(250, 204, 21);
-        _lblDescription.Appearance.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
+        _lblMetrics.Location = new Point(22, 88);
+        _lblMetrics.AllowHtmlString = true;
+        _lblMetrics.Appearance.ForeColor = Theme.TextMuted;
+        _lblDescription.Location = new Point(22, 58);
+        _lblDescription.Appearance.ForeColor = Theme.Sand;
+        _lblDescription.Appearance.Font = new Font("Segoe UI Semibold", 11f);
 
         bottomPanel.Controls.AddRange(new Control[]
         {
             btnPlay, btnPause, btnBack, btnFwd, btnReset,
-            new LabelControl { Text = "Hız:", Location = new Point(490, 18) }, _tbSpeed,
+            new LabelControl { Text = "Hız", Location = new Point(530, 20) }, _tbSpeed,
             btnSave, _lblMetrics, _lblDescription
         });
 
-        var rightPanel = new PanelControl { Dock = DockStyle.Right, Width = 280, Padding = new Padding(8) };
-        var lblPseudo = new LabelControl { Text = "Sözde Kod (Pseudocode)", Dock = DockStyle.Top, Height = 24 };
+        var rightPanel = new PanelControl { Dock = DockStyle.Right, Width = 330, Padding = new Padding(14, 8, 14, 8), BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder };
+        var lblPseudo = new LabelControl { Text = "Sözde kod", Dock = DockStyle.Top, Padding = new Padding(2, 4, 0, 8) };
         _memoPseudocode.Dock = DockStyle.Fill;
         _memoPseudocode.Properties.ReadOnly = true;
         _memoPseudocode.Font = new Font("Consolas", 9.5f);
@@ -150,12 +153,20 @@ public class SimulationControl : XtraUserControl
             if (_algoList[_cboAlgorithm.SelectedIndex] is AlgorithmType.LinearSearch or AlgorithmType.BinarySearch or AlgorithmType.BstSearch or AlgorithmType.BstDelete)
                 PrepareCurrentAlgorithm();
         };
-        _tbSpeed.ValueChanged += (_, _) => _engine.Playback.SpeedDelayMs = _tbSpeed.Value;
+        void ApplySpeed() => _engine.Playback.SpeedDelayMs = _canvas.StepDelayMs =
+            _tbSpeed.Properties.Minimum + _tbSpeed.Properties.Maximum - _tbSpeed.Value; // right is faster
+        _tbSpeed.ValueChanged += (_, _) => ApplySpeed();
+        ApplySpeed();
         _engine.Playback.StepChanged += (_, step) =>
         {
             if (step == null) return;
-            _canvas.UpdateFrame(_visController.BuildFrame(step));
-            _lblMetrics.Text = $"Adım: {step.StepNumber}/{_engine.Playback.TotalSteps}  |  Karşılaştırma: {step.MetricsSnapshot.Comparisons}  |  Yer Değiştirme: {step.MetricsSnapshot.Swaps}  |  İşlem: {step.MetricsSnapshot.Operations}";
+            _canvas.UpdateFrame(_visController.BuildFrame(step), _engine.Steps, _engine.Playback.CurrentStepIndex);
+            string Metric(string name, object value) => $"{name}  <b><color={Theme.Html(Theme.Text)}>{value}</color></b>";
+            _lblMetrics.Text = string.Join("      ",
+                Metric("Adım", $"{step.StepNumber}/{_engine.Playback.TotalSteps}"),
+                Metric("Karşılaştırma", step.MetricsSnapshot.Comparisons),
+                Metric("Yer değiştirme", step.MetricsSnapshot.Swaps),
+                Metric("İşlem", step.MetricsSnapshot.Operations));
             _lblDescription.Text = step.Description;
         };
     }

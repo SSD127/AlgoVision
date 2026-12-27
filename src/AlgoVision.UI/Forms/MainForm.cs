@@ -1,4 +1,5 @@
 using AlgoVision.Core.DTOs;
+using AlgoVision.UI.Components;
 using AlgoVision.UI.UserControls;
 using DevExpress.XtraBars.Navigation;
 using DevExpress.XtraEditors;
@@ -14,6 +15,7 @@ public class MainForm : XtraForm
     private readonly NavigationFrame _frame = new();
     private readonly LabelControl _lblUser = new();
     private readonly Dictionary<string, NavigationPage> _pages = new();
+    private readonly Dictionary<string, AccordionControlElement> _navItems = new();
 
     private DashboardControl _dashboard = null!;
     private AlgorithmLibraryControl _library = null!;
@@ -33,40 +35,48 @@ public class MainForm : XtraForm
 
     private void InitializeUI()
     {
-        Text = "AlgoVision — AI-Powered Software Engineering Learning, Analysis and Design Platform";
+        Text = "AlgoVision";
         Size = new Size(1400, 860);
         MinimumSize = new Size(1240, 720);
         StartPosition = FormStartPosition.CenterScreen;
 
-        var header = new PanelControl { Dock = DockStyle.Top, Height = 52, Padding = new Padding(14, 10, 14, 10) };
+        var header = new PanelControl { Dock = DockStyle.Top, Height = 56, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder };
         var lblBrand = new LabelControl
         {
-            Text = "ALGOVISION",
-            Location = new Point(16, 12),
-            Appearance = { Font = new Font("Segoe UI", 15f, FontStyle.Bold), ForeColor = Color.FromArgb(139, 92, 246) }
+            Text = "AlgoVision",
+            Location = new Point(20, 12),
+            Appearance = { Font = new Font("Segoe UI Semibold", 15f), ForeColor = Theme.Accent }
         };
         var lblTag = new LabelControl
         {
-            Text = "Algorithm Lab  •  Idea-to-Architecture  •  Repository Intelligence  •  Engineering Advisor",
-            Location = new Point(165, 18),
-            Appearance = { ForeColor = Color.Gray }
+            Text = "Yazılım mühendisliği öğrenme, analiz ve tasarım platformu",
+            Location = new Point(162, 20),
+            Appearance = { ForeColor = Theme.TextMuted }
         };
 
-        _lblUser.Text = $"👤 {_currentUser.DisplayName ?? _currentUser.Username} (Profil)";
+        ShowUserName();
+        _lblUser.ImageOptions.Image = Theme.Icon(Glyph.User, Theme.Mint);
+        _lblUser.ImageAlignToText = ImageAlignToText.LeftCenter;
         _lblUser.Dock = DockStyle.Right;
         _lblUser.Cursor = Cursors.Hand;
-        _lblUser.Appearance.ForeColor = Color.FromArgb(52, 211, 153);
-        _lblUser.Appearance.Font = new Font("Segoe UI", 9.5f, FontStyle.Bold);
-        _lblUser.Padding = new Padding(0, 6, 14, 0);
+        _lblUser.Appearance.ForeColor = Theme.Mint;
+        _lblUser.Appearance.Font = new Font("Segoe UI Semibold", 9.5f);
+        _lblUser.Padding = new Padding(0, 16, 24, 0);
         _lblUser.Click += (_, _) => OpenProfile();
 
         header.Controls.AddRange(new Control[] { _lblUser, lblTag, lblBrand });
 
         _nav.Dock = DockStyle.Left;
-        _nav.Width = 230;
+        _nav.Width = 256;
         _nav.ViewType = AccordionControlViewType.Standard;
+        _nav.ItemHeight = 42;
+        _nav.AllowItemSelection = true;
+        _nav.ShowItemExpandButtons = false;
+        _nav.ScrollBarMode = ScrollBarMode.Hidden;
 
         _frame.Dock = DockStyle.Fill;
+        _frame.TransitionType = DevExpress.Utils.Animation.Transitions.Fade;
+        _frame.TransitionAnimationProperties.FrameCount = 250; // about a quarter of a second
 
         _advisor = new EngineeringAdvisorControl(_services, _currentUser);
         _dashboard = new DashboardControl(_services, _currentUser, NavigateTo);
@@ -94,16 +104,14 @@ public class MainForm : XtraForm
         RegisterPage("Advisor", "Teknik Danışman & AI", _advisor);
         RegisterPage("Reporting", "Raporlama & Geçmiş", _reporting);
 
-        var grpCore = new AccordionControlElement { Text = "Platform Modülleri", Style = ElementStyle.Group, Expanded = true };
-        AddNavItem(grpCore, "Dashboard", "🏠  Ana Panel");
-        AddNavItem(grpCore, "Library", "📚  Algoritma Kütüphanesi");
-        AddNavItem(grpCore, "Simulation", "▶  Simülasyon Lab");
-        AddNavItem(grpCore, "Benchmark", "⚡  Benchmark & Analiz");
-        AddNavItem(grpCore, "Idea", "💡  Idea-to-Architecture");
-        AddNavItem(grpCore, "Repository", "🔍  Repository Intelligence");
-        AddNavItem(grpCore, "Advisor", "🤖  Teknik Danışman");
-        AddNavItem(grpCore, "Reporting", "📑  Raporlama & Geçmiş");
-        _nav.Elements.Add(grpCore);
+        AddNavItem("Dashboard", Glyph.Home, "Ana Panel");
+        AddNavItem("Library", Glyph.Library, "Algoritma Kütüphanesi");
+        AddNavItem("Simulation", Glyph.Play, "Simülasyon Lab");
+        AddNavItem("Benchmark", Glyph.Chart, "Benchmark & Analiz");
+        AddNavItem("Idea", Glyph.Idea, "Idea-to-Architecture");
+        AddNavItem("Repository", Glyph.Code, "Repository Intelligence");
+        AddNavItem("Advisor", Glyph.Chat, "Teknik Danışman");
+        AddNavItem("Reporting", Glyph.Report, "Raporlama & Geçmiş");
 
         Controls.Add(_frame);
         Controls.Add(_nav);
@@ -121,11 +129,13 @@ public class MainForm : XtraForm
         _pages[key] = page;
     }
 
-    private void AddNavItem(AccordionControlElement group, string key, string label)
+    private void AddNavItem(string key, string glyph, string label)
     {
         var item = new AccordionControlElement { Text = label, Style = ElementStyle.Item };
+        item.ImageOptions.Image = Theme.Icon(glyph, Theme.Accent, 18);
         item.Click += (_, _) => NavigateTo(key);
-        group.Elements.Add(item);
+        _nav.Elements.Add(item);
+        _navItems[key] = item;
     }
 
     private void NavigateTo(string key)
@@ -133,8 +143,11 @@ public class MainForm : XtraForm
         if (_pages.TryGetValue(key, out var page))
         {
             _frame.SelectedPage = page;
+            _nav.SelectedElement = _navItems[key];
         }
     }
+
+    private void ShowUserName() => _lblUser.Text = $"{_currentUser.DisplayName ?? _currentUser.Username} (Profil)";
 
     private void OpenProfile()
     {
@@ -142,7 +155,7 @@ public class MainForm : XtraForm
         if (dlg.ShowDialog(this) == DialogResult.OK && dlg.UpdatedUser != null)
         {
             _currentUser = dlg.UpdatedUser;
-            _lblUser.Text = $"👤 {_currentUser.DisplayName ?? _currentUser.Username} (Profil)";
+            ShowUserName();
         }
     }
 }

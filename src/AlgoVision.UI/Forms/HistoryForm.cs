@@ -1,3 +1,4 @@
+using AlgoVision.UI.Components;
 using DevExpress.XtraEditors;
 using DevExpress.XtraGrid;
 using DevExpress.XtraGrid.Views.Grid;
@@ -36,13 +37,13 @@ internal sealed class HistoryForm : XtraForm
         StartPosition = FormStartPosition.CenterParent;
 
         _grid.MainView = _view;
-        _view.OptionsBehavior.Editable = false;
-        _view.OptionsView.ShowGroupPanel = false;
         _view.DoubleClick += (_, _) => OpenSelected();
 
+        _btnOpen.AsPrimary(Glyph.Folder);
+        _btnDelete.WithIcon(Glyph.Delete);
         _btnOpen.Click += (_, _) => OpenSelected();
         _btnDelete.Click += async (_, _) => await DeleteSelectedAsync();
-        var bottom = new PanelControl { Dock = DockStyle.Bottom, Height = 56 };
+        var bottom = new PanelControl { Dock = DockStyle.Bottom, Height = 60, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder };
         bottom.Controls.AddRange(new Control[] { _btnOpen, _btnDelete });
 
         Controls.Add(_grid);
@@ -56,13 +57,10 @@ internal sealed class HistoryForm : XtraForm
         {
             var rows = await _load();
             _grid.DataSource = rows;
-            _view.PopulateColumns();
-            if (_view.Columns["Id"] != null) _view.Columns["Id"].Visible = false;
-            if (_view.Columns["Tarih"] != null)
-            {
-                _view.Columns["Tarih"].DisplayFormat.FormatType = DevExpress.Utils.FormatType.DateTime;
-                _view.Columns["Tarih"].DisplayFormat.FormatString = "dd.MM.yyyy HH:mm";
-            }
+            _view.ShowColumns(
+                (nameof(HistoryRow.Başlık), "Başlık", 260),
+                (nameof(HistoryRow.Detay), "Detay", 340),
+                (nameof(HistoryRow.Tarih), "Tarih", 125));
             _btnOpen.Enabled = _btnDelete.Enabled = rows.Count > 0;
         }
         catch (Exception ex)

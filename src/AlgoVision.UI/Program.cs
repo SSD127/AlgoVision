@@ -24,7 +24,7 @@ internal static class Program
         WindowsFormsSettings.SetDPIAware();
         ApplicationConfiguration.Initialize();
         SkinManager.EnableFormSkins();
-        UserLookAndFeel.Default.SetSkinStyle("Office 2019 Black");
+        AlgoVision.UI.Components.Theme.Apply();
 
         var services = ConfigureServices();
 

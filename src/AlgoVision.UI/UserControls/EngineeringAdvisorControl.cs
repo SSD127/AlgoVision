@@ -39,12 +39,14 @@ public class EngineeringAdvisorControl : XtraUserControl
     {
         Dock = DockStyle.Fill;
 
-        var topBar = new PanelControl { Dock = DockStyle.Top, Height = 56, Padding = new Padding(10) };
+        var topBar = new PanelControl { Dock = DockStyle.Top, Height = 60, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder };
 
         _cboContext.Properties.TextEditStyle = DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor;
         _cboContext.Properties.Items.AddRange(Enum.GetValues<AdvisorContextType>().Cast<object>().ToArray());
+        _cboContext.CustomDisplayText += (_, e) => e.DisplayText = ContextText(e.Value as AdvisorContextType?);
+        _cboContext.Properties.CustomItemDisplayText += (_, e) => e.DisplayText = ContextText(e.Value as AdvisorContextType?);
         _cboContext.SelectedItem = AdvisorContextType.Algorithm;
-        _cboContext.SetBounds(85, 13, 145, 26);
+        _cboContext.SetBounds(80, 15, 140, 28);
 
         _cboAlgo.Properties.TextEditStyle = DevExpress.XtraEditors.Controls.TextEditStyles.DisableTextEditor;
         _cboAlgo.Properties.Items.AddRange(new object[]
@@ -53,13 +55,13 @@ public class EngineeringAdvisorControl : XtraUserControl
             "Linear Search", "Binary Search", "Binary Search Tree (BST)", "BST Search", "BST Delete", "BFS", "DFS", "Dijkstra", "Bellman-Ford", "Floyd-Warshall", "Prim", "Kruskal"
         });
         _cboAlgo.SelectedIndex = 0;
-        _cboAlgo.SetBounds(240, 13, 170, 26);
+        _cboAlgo.SetBounds(230, 15, 175, 28);
 
-        var btnExplain = new SimpleButton { Text = "Algoritma Açıkla", Location = new Point(422, 12), Size = new Size(125, 28) };
-        var btnBigO = new SimpleButton { Text = "Big O / Ω / Θ", Location = new Point(555, 12), Size = new Size(110, 28) };
-        var btnQuiz = new SimpleButton { Text = "Mini Quiz", Location = new Point(673, 12), Size = new Size(90, 28) };
-        var btnNew = new SimpleButton { Text = "+ Yeni Sohbet", Location = new Point(772, 12), Size = new Size(105, 28) };
-        var btnHistory = new SimpleButton { Text = "Geçmiş", Location = new Point(885, 12), Size = new Size(85, 28) };
+        var btnExplain = new SimpleButton { Text = "Algoritmayı Açıkla", Location = new Point(415, 13), Size = new Size(160, 32) }.WithIcon(Glyph.Library);
+        var btnBigO = new SimpleButton { Text = "Big O / Ω / Θ", Location = new Point(585, 13), Size = new Size(120, 32) }.WithIcon(Glyph.Chart);
+        var btnQuiz = new SimpleButton { Text = "Mini Quiz", Location = new Point(715, 13), Size = new Size(110, 32) }.WithIcon(Glyph.Quiz);
+        var btnNew = new SimpleButton { Text = "Yeni Sohbet", Location = new Point(853, 13), Size = new Size(130, 32) }.WithIcon(Glyph.Add);
+        var btnHistory = new SimpleButton { Text = "Geçmiş", Location = new Point(993, 13), Size = new Size(105, 32) }.WithIcon(Glyph.History);
 
         btnExplain.Click += async (_, _) => await AskAboutAlgorithmAsync($"'{_cboAlgo.Text}' algoritmasının çalışma mantığını ve sözde kodunu açıkla.");
         btnBigO.Click += async (_, _) => await AskAboutAlgorithmAsync($"'{_cboAlgo.Text}' algoritmasının Best, Average ve Worst karmaşıklıklarını açıkla.");
@@ -69,16 +71,16 @@ public class EngineeringAdvisorControl : XtraUserControl
 
         topBar.Controls.AddRange(new Control[]
         {
-            new LabelControl { Text = "Bağlam:", Location = new Point(14, 17) }, _cboContext,
+            new LabelControl { Text = "Bağlam", Location = new Point(22, 21) }, _cboContext,
             _cboAlgo, btnExplain, btnBigO, btnQuiz, btnNew, btnHistory
         });
 
-        var bottom = new PanelControl { Dock = DockStyle.Bottom, Height = 82, Padding = new Padding(10) };
-        _memoPrompt.SetBounds(12, 10, 740, 60);
+        var bottom = new PanelControl { Dock = DockStyle.Bottom, Height = 88, Padding = new Padding(22, 12, 14, 12), BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder };
+        _memoPrompt.Dock = DockStyle.Fill;
         _memoPrompt.Properties.NullValuePrompt = "Algoritma, mimari seçenek veya analiz bulgusu hakkında teknik soru sorun...";
-        var btnSend = new SimpleButton { Text = "Gönder ➤", Location = new Point(764, 16), Size = new Size(120, 44) };
+        var btnSend = new SimpleButton { Text = "Gönder", Dock = DockStyle.Right, Width = 130 }.AsPrimary(Glyph.Send);
         btnSend.Click += async (_, _) => await SendFromBoxAsync();
-        bottom.Controls.AddRange(new Control[] { _memoPrompt, btnSend });
+        bottom.Controls.AddRange(new Control[] { _memoPrompt, new Panel { Dock = DockStyle.Right, Width = 12, BackColor = Color.Transparent }, btnSend });
 
         _chat.Dock = DockStyle.Fill;
 
@@ -104,6 +106,15 @@ public class EngineeringAdvisorControl : XtraUserControl
         _cboContext.SelectedItem = AdvisorContextType.IdeaSession;
         _memoPrompt.Text = $"'{idea.Title}' projesi için üretilen mimari seçeneklerin artı/eksilerini karşılaştır.";
     }
+
+    private static string ContextText(AdvisorContextType? type) => type switch
+    {
+        AdvisorContextType.Algorithm => "Algoritma",
+        AdvisorContextType.RepositoryFinding => "Kod bulgusu",
+        AdvisorContextType.IdeaSession => "Proje fikri",
+        AdvisorContextType.Benchmark => "Benchmark",
+        _ => "Genel"
+    };
 
     private async Task LoadLatestConversationAsync()
     {
@@ -146,7 +157,7 @@ public class EngineeringAdvisorControl : XtraUserControl
             {
                 using var scope = _services.CreateScope();
                 var list = await scope.ServiceProvider.GetRequiredService<ConversationService>().GetUserConversationsAsync(_currentUser.Id);
-                return list.Select(c => new HistoryRow(c.Id, c.Title, c.ContextType.ToString(), HistoryRow.ToLocal(c.CreatedAt))).ToList();
+                return list.Select(c => new HistoryRow(c.Id, c.Title, ContextText(c.ContextType), HistoryRow.ToLocal(c.CreatedAt))).ToList();
             },
             async id =>
             {
