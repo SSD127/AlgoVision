@@ -340,7 +340,7 @@ Uygulama bu formla açılır (Şekil~\ref{fig:giris}). Alanlar boşsa, bilgiler 
 \begin{figure}[H]\centering\includegraphics[width=.47\linewidth]{giris.png}\hfill\includegraphics[width=.47\linewidth]{kayit.png}\caption{Giriş (solda) ve kayıt (sağda) formu}\label{fig:giris}\end{figure}
 
 \subsubsection{Ana Panel}
-Soldaki menü modüller arasında geçişi sağlar. Ana panel AI sağlayıcısının ve PolyMetric servisinin durumunu, modül kısayollarını ve kullanıcının kayıt sayılarını gösterir.
+Soldaki menü modüller arasında geçişi sağlar. Ana panel AI sağlayıcısının ve PolyMetric servisinin durumunu, modül kısayollarını ve kullanıcının kayıt sayılarını gösterir; sayılar panel her açıldığında yenilenir.
 \ekran{ana_panel.png}{Ana form ve ana panel}{fig:panel}
 
 \subsubsection{Profil Formu}
@@ -373,6 +373,8 @@ Seçilen algoritmalar farklı boyutlarda çalıştırılır. İlk sekme ölçül
 \subsubsection{Idea-to-Architecture}
 Proje fikri doğal dille yazılır. Sistem işlevsel ve işlevsel olmayan gereksinimleri, cevaplanması gereken belirsizlikleri, gerekçeli mimari seçenekleri ve UML taslaklarını üretir.
 \ekran{fikir.png}{Idea-to-Architecture ekranı}{fig:fikir}
+Her mimari seçenek için sınıf, sıralama ve bileşen diyagramı çizilir (Şekil~\ref{fig:fikiruml}). Sınıf ve metot adları fikirde geçen kavramlardan türetilir: kargo fikrinde \kod{Shipment} ve \kod{Route}, randevu fikrinde \kod{Appointment} sınıfı oluşur. Bu eşleme yaklaşık altmış Türkçe kavramdan oluşan bir sözlükle yapılır; kavram bulunamazsa ad proje başlığından alınır. Diyagramların Mermaid kodu da görüntülenebilir.
+\ekran{fikir_uml.png}{Kargo takip fikrinden üretilen sınıf diyagramı}{fig:fikiruml}
 
 \subsubsection{Geçmiş Formu}
 Fikir analizi, depo analizi ve sohbet geçmişi aynı formla listelenir; kayıt yeniden açılabilir veya silinebilir.
@@ -395,7 +397,7 @@ Kural motoru büyük sınıfları (SRP), yüksek karmaşıklığı, uzun paramet
 \ekran{depo_fonksiyonlar_a.png}{Riskli fonksiyonlar sekmesi}{fig:riskli}
 \ekran{depo_graf_a.png}{Bağımlılık grafiği; döngü kırmızı gösterilir}{fig:dongu}
 \ekran{depo_diller_b.png}{Dil envanteri sekmesi}{fig:diller}
-AlgoVision kendi kaynak kodunu da analiz edebilir. Şekil~\ref{fig:oz}'te on modül, 22 bağımlılık ve sıfır döngü görülür; modüller arasında döngüsel bağımlılık olmadığı böylece araçla doğrulanmıştır. Arayüzün \kod{DataAccess} bağı, bağımlılıkların kurulduğu \kod{Program.cs} dosyasından gelir. Aynı analizde kalite skoru 88/100, ortalama McCabe 2,87 bulunmuştur.
+AlgoVision kendi kaynak kodunu da analiz edebilir. Şekil~\ref{fig:oz}'te on modül, 22 bağımlılık ve sıfır döngü görülür; modüller arasında döngüsel bağımlılık olmadığı böylece araçla doğrulanmıştır. Arayüzün \kod{DataAccess} bağı, bağımlılıkların kurulduğu \kod{Program.cs} dosyasından gelir. Aynı analizde kalite skoru 87,2/100, ortalama McCabe 2,99 bulunmuştur.
 \ekran{depo_graf_b.png}{AlgoVision'ın kendi kaynak kodunun bağımlılık grafiği}{fig:oz}
 
 \subsubsection{Teknik Danışman}
@@ -449,14 +451,14 @@ Fikir ve mimari taslağı & -- & -- & Var\\\bottomrule
 
 \clearpage
 \subsection{Testler}
-Projede 63 .NET testi ve 32 Python testi olmak üzere 95 otomatik test vardır; tümü başarılıdır.
+Projede 70 .NET testi ve 32 Python testi olmak üzere 102 otomatik test vardır; tümü başarılıdır.
 
 \begin{tabularx}{\linewidth}{@{}lrY@{}}\toprule
 \textbf{Test projesi} & \textbf{Sayı} & \textbf{Doğrulanan davranış}\\\midrule
 Algorithms.Tests & 24 & Boş, tek elemanlı, tekrarlı ve ters dizilerde doğru sıralama; ağaç ve graf sonuçları\\
 Engine.Tests & 6 & Geri almanın önceki durumu birebir getirmesi; ölçülen işlem sayısının teorik büyümeyi izlemesi\\
 Business.Tests & 23 & Parola doğrulama, veritabanı işlemleri, AI bağlantı hatalarında çevrimdışı yanıta geçiş\\
-Analysis.Tests & 10 & Kaynak güvenliği, bulgu kuralları, servisin otomatik başlaması, rapor çıktıları\\
+Analysis.Tests & 17 & Kaynak güvenliği, bulgu kuralları, servisin otomatik başlaması, fikre göre diyagram üretimi, rapor çıktıları\\
 PolyMetric (pytest) & 32 & McCabe, Halstead ve bağımlılık çözümleme\\\bottomrule
 \end{tabularx}
 
@@ -615,5 +617,5 @@ Arayüz Sayısı & 16 & 5 & 80\\\hline
 \text{İN} &= \text{AİN}\times(0{,}65 + 0{,}01\times\text{TKF}) = 277\times 1{,}07 = 296{,}39\\
 \text{Satır Sayısı} &= \text{İN}\times 30 \approx 8892
 \end{align*}
-Şablonda formül $0{,}65\times 0{,}01\times\text{TKF}$ biçiminde yazılmıştır; bu biçimiyle sonuç İN $= 75{,}62$ ve yaklaşık 2269 satırdır. Burada işlev noktası yönteminin standart biçimi olan $0{,}65 + 0{,}01\times\text{TKF}$ kullanılmıştır. C\# kaynak kodu gerçekte yaklaşık 11\,300 satırdır; kestirim bunun yaklaşık \%21 altındadır.
+Şablonda formül $0{,}65\times 0{,}01\times\text{TKF}$ biçiminde yazılmıştır; bu biçimiyle sonuç İN $= 75{,}62$ ve yaklaşık 2269 satırdır. Burada işlev noktası yönteminin standart biçimi olan $0{,}65 + 0{,}01\times\text{TKF}$ kullanılmıştır. C\# kaynak kodu gerçekte yaklaşık 12\,000 satırdır; kestirim bunun yaklaşık \%26 altındadır.
 \end{document}
