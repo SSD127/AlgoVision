@@ -25,7 +25,10 @@ public class IdeaToArchitectureControl : XtraUserControl
     private readonly GridControl _gridOptions = new();
     private readonly GridView _viewOptions = new();
     private readonly ChatView _optionDetail = new() { Dock = DockStyle.Fill };
+    private readonly UmlDiagramView _diagram = new() { Dock = DockStyle.Fill };
     private readonly MemoEdit _memoUml = new();
+    private readonly RadioGroup _umlKind = new();
+    private readonly CheckButton _btnUmlCode = new() { Text = "Mermaid kodu", Location = new Point(410, 9), Size = new Size(130, 32) };
     private readonly SimpleButton _btnAnalyze = new() { Text = "Fikri Analiz Et", Location = new Point(740, 14), Size = new Size(170, 36) };
     private IdeaAnalysisResultDto? _currentResult;
 
@@ -91,11 +94,23 @@ public class IdeaToArchitectureControl : XtraUserControl
         splitOpt.Panel2.Controls.Add(_optionDetail);
         tabOptions.Controls.Add(splitOpt);
 
-        var tabUml = new XtraTabPage { Text = "UML Diyagramları (Mermaid)" };
+        var tabUml = new XtraTabPage { Text = "UML Diyagramları" };
         _memoUml.Dock = DockStyle.Fill;
         _memoUml.Properties.ReadOnly = true;
         _memoUml.Font = new Font("Consolas", 9.5f);
+        var umlBar = new PanelControl { Dock = DockStyle.Top, Height = 50, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder };
+        _umlKind.SetBounds(16, 9, 380, 32);
+        _umlKind.Properties.Columns = 3;
+        _umlKind.Properties.BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder;
+        foreach (var kind in new[] { "Sınıf", "Sıralama", "Bileşen" })
+            _umlKind.Properties.Items.Add(new DevExpress.XtraEditors.Controls.RadioGroupItem(kind, kind));
+        _umlKind.SelectedIndex = 0;
+        _umlKind.SelectedIndexChanged += (_, _) => RenderUml();
+        _btnUmlCode.CheckedChanged += (_, _) => RenderUml();
+        umlBar.Controls.AddRange(new Control[] { _umlKind, _btnUmlCode });
+        tabUml.Controls.Add(_diagram);
         tabUml.Controls.Add(_memoUml);
+        tabUml.Controls.Add(umlBar);
 
         tabs.TabPages.AddRange(new[] { tabReq, tabOptions, tabUml });
 
@@ -202,10 +217,23 @@ public class IdeaToArchitectureControl : XtraUserControl
             Section("Riskler", opt.Risks) +
             Section("Yol haritası", opt.RoadmapSteps));
 
-        _memoUml.Text =
-            $"--- Class Diagram (Mermaid) ---\r\n{opt.UmlClassMermaid}\r\n\r\n" +
-            $"--- Sequence Diagram (Mermaid) ---\r\n{opt.UmlSequenceMermaid}\r\n\r\n" +
-            $"--- Component Diagram (Mermaid) ---\r\n{opt.UmlComponentMermaid}";
+        RenderUml();
+    }
+
+    private void RenderUml()
+    {
+        if (_viewOptions.GetFocusedRow() is not DesignOptionDto opt) return;
+        var mermaid = _umlKind.SelectedIndex switch
+        {
+            1 => opt.UmlSequenceMermaid,
+            2 => opt.UmlComponentMermaid,
+            _ => opt.UmlClassMermaid
+        };
+        _memoUml.Text = mermaid.ReplaceLineEndings("\r\n");
+        // The source is also the fallback for a diagram that cannot be drawn.
+        var drawn = _diagram.Show(mermaid) && !_btnUmlCode.Checked;
+        _diagram.Visible = drawn;
+        _memoUml.Visible = !drawn;
     }
 
     private void ExportHtml()

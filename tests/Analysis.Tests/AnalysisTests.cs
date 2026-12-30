@@ -73,6 +73,27 @@ public class AnalysisTests
         Assert.Contains(resp.Findings, f => f.RuleId == "PATTERN-OCP-001");
     }
 
+    [Theory]
+    [InlineData("Kütüphane Randevu Sistemi", "Öğrenciler çalışma masaları için randevu alabilsin ve iptal edebilsin.", "class Appointment {", "class Student {", "class Desk {")]
+    [InlineData("Çoklu Kargo Takip", "Birden fazla kargo firmasıyla gönderi takibi.", "class Shipment {", "class Company {", "IShipmentProvider <|.. ShipmentProviderA")]
+    [InlineData("Online Restoran", "Müşteriler sipariş verip ödeme yapsın.", "class Order {", "class Customer {", "class IPaymentProvider {")]
+    [InlineData("Arı Kovanı İzleme", "Sıcaklığı kaydeden masaüstü uygulaması.", "class Ari {", "class AriService {", "class IAriRepository {")]
+    public void IdeaArchitectureGenerator_NamesDiagramsAfterTheIdea(string title, string idea, params string[] expected)
+    {
+        var option = new IdeaArchitectureGenerator().AnalyzeIdea(new IdeaAnalysisInputDto(title, idea, null, null)).Options[0];
+        Assert.All(expected, text => Assert.Contains(text, option.UmlClassMermaid));
+    }
+
+    [Theory]
+    [InlineData("Odak süresini ölçen masaüstü programı", "class Room {")]
+    [InlineData("Odak süresini ölçen masaüstü programı", "class Desk {")]
+    [InlineData("Hastanelerin listesini gösteren program", "class Patient {")]
+    public void IdeaArchitectureGenerator_IgnoresWordsThatOnlyStartLikeAConcept(string idea, string unexpected)
+    {
+        var option = new IdeaArchitectureGenerator().AnalyzeIdea(new IdeaAnalysisInputDto("Deneme", idea, null, null)).Options[0];
+        Assert.DoesNotContain(unexpected, option.UmlClassMermaid);
+    }
+
     [Fact]
     public void IdeaArchitectureGenerator_FlagsAmbiguitiesAndBuildsOptionsWithUml()
     {
