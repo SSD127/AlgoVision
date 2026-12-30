@@ -144,6 +144,8 @@ public class MainForm : XtraForm
         {
             _frame.SelectedPage = page;
             _nav.SelectedElement = _navItems[key];
+            // The first load is done by the control itself; later visits pick up records saved since then.
+            if (key == "Dashboard" && _dashboard.IsHandleCreated) _ = _dashboard.RefreshAsync();
         }
     }
 
